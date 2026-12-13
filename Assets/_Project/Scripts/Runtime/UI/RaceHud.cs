@@ -12,7 +12,7 @@ namespace GTR.UI
     /// </summary>
     public class RaceHud : MonoBehaviour
     {
-        private const int RevSegments = 24;
+        private const int RevSegments = 23; // 138 units / 23 = 6 each, so every segment is the same width
 
         private VehicleController _car;
         private LapTimer _laps;
