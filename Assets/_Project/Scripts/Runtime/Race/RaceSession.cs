@@ -40,7 +40,7 @@ namespace GTR.Race
             _camera = chaseCamera != null ? chaseCamera.GetComponent<Camera>() : Camera.main;
             if (retroCamera != null) retroCamera.VerticalResolution = GameSession.VerticalResolution;
 
-            _track = FindFirstObjectByType<TrackInfo>();
+            _track = FindAnyObjectByType<TrackInfo>();
             SpawnPlayer();
 
             _laps = gameObject.AddComponent<LapTimer>();

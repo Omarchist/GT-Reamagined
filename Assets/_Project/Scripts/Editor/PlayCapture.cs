@@ -81,7 +81,7 @@ namespace GTR.EditorTools
             Steps.Enqueue((0.1f, () => Page("options")));
             Steps.Enqueue((0.4f, () => Capture("02_menu_options")));
 
-            MainMenu menu = UnityEngine.Object.FindFirstObjectByType<MainMenu>();
+            MainMenu menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
             int cars = menu != null ? menu.CarCount : 0;
             for (int i = 0; i < cars; i++)
             {
@@ -89,7 +89,7 @@ namespace GTR.EditorTools
                 Steps.Enqueue((0.1f, () => Page("cars", index)));
                 Steps.Enqueue((0.5f, () =>
                 {
-                    MainMenu m = UnityEngine.Object.FindFirstObjectByType<MainMenu>();
+                    MainMenu m = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
                     if (m != null && m.Turntable != null) m.Turntable.rotation = Quaternion.Euler(0f, 215f, 0f);
                     Capture($"03_car_{index + 1:00}");
                 }));
@@ -108,7 +108,7 @@ namespace GTR.EditorTools
             Steps.Enqueue((3.0f, () => Capture("05_race_grid")));
             Steps.Enqueue((0.1f, () =>
             {
-                var chase = UnityEngine.Object.FindFirstObjectByType<GTR.Cameras.ChaseCamera>();
+                var chase = UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>();
                 if (chase != null) chase.Cycle();
             }));
             Steps.Enqueue((0.6f, () => Capture("06_race_bumper_cam")));
@@ -117,7 +117,7 @@ namespace GTR.EditorTools
 
         private static void Page(string page, int car = -1)
         {
-            MainMenu menu = UnityEngine.Object.FindFirstObjectByType<MainMenu>();
+            MainMenu menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
             if (menu != null) menu.PreviewPage(page, car);
         }
 

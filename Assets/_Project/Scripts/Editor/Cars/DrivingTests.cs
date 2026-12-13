@@ -61,8 +61,10 @@ namespace GTR.EditorTools.Cars
 
         public static string Run()
         {
-            CarCatalog catalog = CarCatalogBuilder.Build();
+            // New scene first: opening a scene unloads unused assets, which would include
+            // specs we'd just loaded.
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            CarCatalog catalog = CarCatalogBuilder.Build();
 
             var ground = new GameObject("Test Ground");
             var box = ground.AddComponent<BoxCollider>();

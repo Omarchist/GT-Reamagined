@@ -71,9 +71,11 @@ namespace GTR.UI
             _best = TimeRow(times, 3, 9, RetroUI.Dim);
 
             // --- Top right: car and track
-            RectTransform info = RetroUI.Box(root, "Info", new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(180f, 24f));
+            RectTransform info = RetroUI.Box(root, "Info", new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(170f, 28f));
+            RetroUI.Panel(info, RetroUI.PanelColor);
+            info = RetroUI.Rect(info, "Text", Vector2.zero, Vector2.one, new Vector2(6f, 2f), new Vector2(-6f, -3f));
             RetroUI.Label(RetroUI.Rect(info, "Car", new Vector2(0f, 0.5f), Vector2.one), car.Spec.DisplayName, 9, RetroUI.Ink, TextAnchor.UpperRight);
-            RetroUI.Label(RetroUI.Rect(info, "Track", Vector2.zero, new Vector2(1f, 0.5f)), trackName, 8, RetroUI.Dim, TextAnchor.UpperRight);
+            RetroUI.Label(RetroUI.Rect(info, "Track", Vector2.zero, new Vector2(1f, 0.5f)), trackName, 9, RetroUI.Accent, TextAnchor.UpperRight);
 
             // --- Centre message
             _message = RetroUI.Label(RetroUI.Box(root, "Message", new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(240f, 20f)),

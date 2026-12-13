@@ -16,7 +16,7 @@ namespace GTR.UI
         public const float ReferenceHeight = 240f;
 
         public static readonly Color Ink = new Color(0.96f, 0.96f, 0.92f);
-        public static readonly Color Dim = new Color(0.55f, 0.58f, 0.62f);
+        public static readonly Color Dim = new Color(0.72f, 0.75f, 0.80f);
         public static readonly Color Accent = new Color(1f, 0.78f, 0.15f);
         public static readonly Color Red = new Color(0.92f, 0.22f, 0.18f);
         public static readonly Color Green = new Color(0.35f, 0.85f, 0.35f);

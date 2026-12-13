@@ -67,9 +67,10 @@ namespace GTR.UI
             RectTransform heading = RetroUI.Box(_titlePage, "Logo", new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(300f, 40f));
             RetroUI.Label(heading, "REAMAGINED", 30, RetroUI.Accent, TextAnchor.UpperLeft);
             RetroUI.Label(RetroUI.Box(_titlePage, "Sub", new Vector2(0f, 1f), new Vector2(20f, -52f), new Vector2(300f, 12f)),
-                "working title  ·  retro racing", 9, RetroUI.Dim, TextAnchor.UpperLeft);
+                "working title  ·  retro racing", 10, RetroUI.Ink, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(0f, 0f), new Vector2(18f, 24f), new Vector2(150f, 96f));
+            // Bottom right, so the car on the turntable stays in view.
+            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 96f));
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _titleMenu = new MenuList(list, menuCamera, 12, 17f)
@@ -107,7 +108,7 @@ namespace GTR.UI
             {
                 float y = -118f - i * 13f;
                 RetroUI.Label(RetroUI.Rect(panel, bars[i], new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(8f, y - 10f), new Vector2(60f, y)),
-                    bars[i], 7, RetroUI.Dim, TextAnchor.MiddleLeft);
+                    bars[i], 8, RetroUI.Ink, TextAnchor.MiddleLeft);
                 RectTransform track = RetroUI.Rect(panel, bars[i] + " Bar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(62f, y - 8f), new Vector2(-8f, y - 2f));
                 RetroUI.Panel(track, new Color(0.15f, 0.17f, 0.2f, 0.9f));
                 RectTransform fill = RetroUI.Rect(track, "Fill", Vector2.zero, new Vector2(0.5f, 1f));
@@ -117,8 +118,9 @@ namespace GTR.UI
             _prevArrow = RetroUI.Box(_carPage, "Prev", new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(18f, 28f));
             _prevArrow.pivot = new Vector2(0f, 0.5f);
             RetroUI.Label(_prevArrow, "<", 22, RetroUI.Ink, TextAnchor.MiddleCenter);
-            _nextArrow = RetroUI.Box(_carPage, "Next", new Vector2(0.62f, 0.5f), Vector2.zero, new Vector2(18f, 28f));
-            _nextArrow.pivot = new Vector2(0.5f, 0.5f);
+            // Just left of the info panel (160 wide, 10 from the right edge).
+            _nextArrow = RetroUI.Box(_carPage, "Next", new Vector2(1f, 0.5f), new Vector2(-174f, 0f), new Vector2(18f, 28f));
+            _nextArrow.pivot = new Vector2(1f, 0.5f);
             RetroUI.Label(_nextArrow, ">", 22, RetroUI.Ink, TextAnchor.MiddleCenter);
 
             _carHint = Footer(_carPage, "< >  change car     ENTER  choose     ESC  back");

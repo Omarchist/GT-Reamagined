@@ -151,8 +151,10 @@ namespace GTR.EditorTools
             cam.farClipPlane = 80f;
             cam.allowMSAA = false;
             cam.allowHDR = false;
-            camObject.transform.position = new Vector3(-0.6f, 1.9f, 8.4f);
-            camObject.transform.LookAt(new Vector3(-2.0f, 0.45f, 0f));
+            // Looking past the car's right-hand side puts it in the left third of the screen,
+            // with room for the longest cars to turn without leaving the frame.
+            camObject.transform.position = new Vector3(-2.5f, 2.3f, 10.2f);
+            camObject.transform.LookAt(new Vector3(-2.5f, 0.35f, 0f));
 
             var retro = camObject.AddComponent<RetroCamera>();
             TestSceneBuilder.SetField(retro, "screenShader", screen);
