@@ -124,7 +124,6 @@ namespace GTR.Rendering
             _screenCamera.clearFlags = CameraClearFlags.SolidColor;
             _screenCamera.backgroundColor = Color.black;
             _screenCamera.depth = _camera.depth - 1;
-            _screenCamera.useOcclusionCulling = false;
 
             var canvas = _output.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
