@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: tetsuda_kaze_gtt
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: tetsuda_kaze_gtt
+  manufacturer: Tetsuda
+  modelName: Kaze GT Twin Turbo
+  year: 1994
+  carClass: Sports coupe
+  layout: 1
+  description: Long-legged twin-turbo GT. Brutal in a straight line, needs respect on the throttle.
+  model: {fileID: 919132149155446097, guid: 2eccb947c2fa42fea9b42eb8194f0a85, type: 3}
+  massKg: 1480
+  frontWeight: 0.53
+  centreOfMassHeight: 0.47
+  peakPowerPS: 330
+  peakPowerRpm: 5800
+  peakTorqueRpm: 3600
+  torqueRise: 1.35
+  idleRpm: 850
+  redlineRpm: 6800
+  engineInertia: 0.12
+  gearRatios:
+  - 3.83
+  - 2.36
+  - 1.69
+  - 1.31
+  - 1
+  - 0.79
+  reverseRatio: 3.3
+  finalDrive: 3.5314856
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0.4
+  topSpeedKmh: 270
+  dragArea: 0.7267373
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 1.06
+  wheelRadius: 0.325
+  brakeStrengthG: 1.3
+  brakeBiasFront: 0.66
+  suspensionFrequency: 1.75
+  dampingRatio: 0.4
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.6
+  antiRollRear: 0.4
+  maxSteerAngle: 34
+  steerHalfSpeedKmh: 110

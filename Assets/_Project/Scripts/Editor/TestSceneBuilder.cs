@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using GTR.Cameras;
-using GTR.Input;
 using GTR.Rendering;
-using GTR.UI;
 using GTR.Vehicles;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -137,10 +135,18 @@ namespace GTR.EditorTools
                 block.GetComponent<MeshRenderer>().sharedMaterial = blockMats[random.Next(blockMats.Length)];
             }
 
+            // ---------- Lap timing line ----------
+            var info = new GameObject("Test Oval").AddComponent<GTR.Tracks.TrackInfo>();
+            float length = 0f;
+            for (int i = 0; i < trackPoints.Count; i++) length += Vector3.Distance(trackPoints[i], trackPoints[(i + 1) % trackPoints.Count]);
+            info.Configure("Test Oval", string.Empty, length, 7f, trackPoints.ToArray());
+
             // ---------- Car, camera and HUD ----------
-            Vector3 start = trackPoints[0];
-            Vector3 startDir = (trackPoints[1] - trackPoints[0]).normalized;
-            CreatePlayerRig(start + Vector3.up * 0.6f, Quaternion.LookRotation(startDir), screen, SkyColor, 600f,
+            // A few points before the start line, so the first lap is timed.
+            int grid = trackPoints.Count - 3;
+            Vector3 start = trackPoints[grid];
+            Vector3 startDir = (trackPoints[grid + 1] - trackPoints[grid]).normalized;
+            CreatePlayerRig(start + Vector3.up * 0.05f, Quaternion.LookRotation(startDir), screen, SkyColor, 600f,
                 carPaint, carGlass, tyre);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -152,15 +158,21 @@ namespace GTR.EditorTools
         // ------------------------------------------------------------------ car
 
         /// <summary>
-        /// Places the player's car (see <see cref="PlayerCarId"/>) with the retro chase camera and debug HUD.
-        /// Shared by the test scene and the track builders. The materials are only used by the box
-        /// placeholder, when the car model can't be found.
+        /// Places the player's car (see <see cref="PlayerCarId"/>) with the retro chase camera and a
+        /// race session, which swaps in the car picked in the menu and builds the HUD at runtime.
+        /// Shared by the test scene and the track builders. The material arguments are unused and
+        /// kept so the track builders don't need to change.
         /// </summary>
         internal static GameObject CreatePlayerRig(Vector3 position, Quaternion rotation, Shader screenShader,
             Color skyColor, float farClip, Material paint, Material glass, Material tyre)
         {
-            GameObject car = BuildPlayerCar(paint, glass, tyre);
-            car.transform.SetPositionAndRotation(position, rotation);
+            CarCatalog catalog = Cars.CarCatalogBuilder.EnsureCatalog();
+            CarSpec spec = catalog.Find(PlayerCarId) ?? (catalog.Cars.Count > 0 ? catalog.Cars[0] : null);
+            if (spec == null) throw new System.InvalidOperationException("GTR: no cars in the catalog.");
+
+            VehicleController vehicle = CarFactory.Build(spec, position, rotation, true, new DrivingAssists(),
+                (model, parent) => (GameObject)PrefabUtility.InstantiatePrefab(model, parent));
+            GameObject car = vehicle.gameObject;
             Vector3 forward = rotation * Vector3.forward;
 
             var camObject = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -181,125 +193,12 @@ namespace GTR.EditorTools
             camObject.transform.position = car.transform.position - forward * 6f + Vector3.up * 2f;
             camObject.transform.LookAt(car.transform);
 
-            var input = car.GetComponent<PlayerDriverInput>();
-            var controller = car.GetComponent<TestCarController>();
-            SetField(controller, "driverInput", input);
-            SetField(controller, "chaseCamera", chase);
-
-            var hud = new GameObject("Debug HUD").AddComponent<DebugHud>();
-            SetField(hud, "car", controller);
-            SetField(hud, "driverInput", input);
-            SetField(hud, "chaseCamera", chase);
+            var session = new GameObject("Race Session").AddComponent<GTR.Race.RaceSession>();
+            session.transform.SetPositionAndRotation(position, rotation);
+            SetField(session, "chaseCamera", chase);
+            SetField(session, "retroCamera", retro);
+            SetField(session, "placedCar", vehicle);
             return car;
-        }
-
-
-        private static GameObject BuildPlayerCar(Material paint, Material glass, Material tyre)
-        {
-            var car = new GameObject("Test Car");
-
-            var body = car.AddComponent<Rigidbody>();
-            body.mass = 1200f;
-            body.linearDamping = 0.05f;
-            body.angularDamping = 2f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-
-            var collider = car.AddComponent<BoxCollider>();
-            collider.sharedMaterial = CarBodyPhysicsMaterial();
-
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerCarModelPath);
-            if (model != null)
-            {
-                // The model's origin is on the ground under the car's centre, facing +Z.
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, car.transform);
-                instance.transform.localPosition = Vector3.zero;
-                instance.transform.localRotation = Quaternion.identity;
-
-                var visual = car.AddComponent<CarVisual>();
-                visual.FindWheels();
-
-                // A slippery box from the tyres' contact patch to the roof, as wide as the body
-                // (measured from the wheels, so the mirrors don't count). The car is still at the
-                // origin here, so world bounds are local bounds.
-                Bounds bounds = RendererBounds(instance);
-                float width = bounds.size.x * 0.9f;
-                if (visual.WheelFL != null && visual.WheelRL != null)
-                    width = 2f * Mathf.Max(Mathf.Abs(visual.WheelFL.position.x), Mathf.Abs(visual.WheelRL.position.x)) + 0.25f;
-                collider.center = new Vector3(0f, bounds.max.y * 0.5f, bounds.center.z);
-                collider.size = new Vector3(width, bounds.max.y, bounds.size.z);
-            }
-            else
-            {
-                Debug.LogWarning($"GTR: car model {PlayerCarModelPath} not found, so the test car is the box placeholder.");
-                collider.center = new Vector3(0f, 0.55f, 0f);
-                collider.size = new Vector3(1.8f, 0.8f, 4.3f);
-
-                AddBox(car.transform, "Body", new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 0.5f, 4.3f), paint);
-                AddBox(car.transform, "Cabin", new Vector3(0f, 1.0f, -0.3f), new Vector3(1.5f, 0.45f, 2.0f), glass);
-                AddBox(car.transform, "Spoiler", new Vector3(0f, 1.0f, -2.0f), new Vector3(1.7f, 0.08f, 0.35f), paint);
-
-                float x = 0.82f, zFront = 1.35f, zRear = -1.35f;
-                AddWheel(car.transform, "Wheel FL", new Vector3(-x, 0.33f, zFront), tyre);
-                AddWheel(car.transform, "Wheel FR", new Vector3(x, 0.33f, zFront), tyre);
-                AddWheel(car.transform, "Wheel RL", new Vector3(-x, 0.33f, zRear), tyre);
-                AddWheel(car.transform, "Wheel RR", new Vector3(x, 0.33f, zRear), tyre);
-            }
-
-            car.AddComponent<PlayerDriverInput>();
-            car.AddComponent<TestCarController>();
-            return car;
-        }
-
-        // Zero-friction body so the arcade controller alone decides how the car slides. Reused if it
-        // exists, so rebuilding a scene doesn't give it a new GUID.
-        private static PhysicsMaterial CarBodyPhysicsMaterial()
-        {
-            string path = GeneratedDir + "/CarBody.physicMaterial";
-            var material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
-            if (material == null)
-            {
-                material = new PhysicsMaterial("Car Body");
-                AssetDatabase.CreateAsset(material, path);
-            }
-            material.dynamicFriction = 0f;
-            material.staticFriction = 0f;
-            material.frictionCombine = PhysicsMaterialCombine.Minimum;
-            material.bounciness = 0.1f;
-            EditorUtility.SetDirty(material);
-            return material;
-        }
-
-        private static Bounds RendererBounds(GameObject root)
-        {
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return new Bounds(root.transform.position + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 4.3f));
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-            return bounds;
-        }
-
-        private static void AddBox(Transform parent, string name, Vector3 position, Vector3 size, Material material)
-        {
-            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = name;
-            Object.DestroyImmediate(box.GetComponent<Collider>());
-            box.transform.SetParent(parent, false);
-            box.transform.localPosition = position;
-            box.transform.localScale = size;
-            box.GetComponent<MeshRenderer>().sharedMaterial = material;
-        }
-
-        private static void AddWheel(Transform parent, string name, Vector3 position, Material material)
-        {
-            var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            wheel.name = name;
-            Object.DestroyImmediate(wheel.GetComponent<Collider>());
-            wheel.transform.SetParent(parent, false);
-            wheel.transform.localPosition = position;
-            wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            wheel.transform.localScale = new Vector3(0.66f, 0.12f, 0.66f);
-            wheel.GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         // ---------------------------------------------------------------- track

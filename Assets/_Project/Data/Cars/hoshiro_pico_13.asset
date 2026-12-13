@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: hoshiro_pico_13
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: hoshiro_pico_13
+  manufacturer: Hoshiro
+  modelName: Pico 1.3
+  year: 1990
+  carClass: City car
+  layout: 0
+  description: Tiny, frugal and fearless. Keep it flat out and never lift.
+  model: {fileID: 919132149155446097, guid: 462d909f4b984f5689b33c5204b8f3df, type: 3}
+  massKg: 790
+  frontWeight: 0.63
+  centreOfMassHeight: 0.5
+  peakPowerPS: 75
+  peakPowerRpm: 6000
+  peakTorqueRpm: 4000
+  torqueRise: 1.1
+  idleRpm: 850
+  redlineRpm: 6800
+  engineInertia: 0.12
+  gearRatios:
+  - 3.42
+  - 1.84
+  - 1.21
+  - 0.94
+  - 0.76
+  reverseRatio: 3.3
+  finalDrive: 5.16414
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0
+  topSpeedKmh: 168
+  dragArea: 0.6438644
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 0.93
+  wheelRadius: 0.275
+  brakeStrengthG: 1.1
+  brakeBiasFront: 0.7
+  suspensionFrequency: 1.6
+  dampingRatio: 0.4
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.45
+  antiRollRear: 0.4
+  maxSteerAngle: 38
+  steerHalfSpeedKmh: 110
