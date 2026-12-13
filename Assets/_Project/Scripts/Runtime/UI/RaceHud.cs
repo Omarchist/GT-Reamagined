@@ -41,12 +41,16 @@ namespace GTR.UI
             RectTransform cluster = RetroUI.Box(root, "Cluster", new Vector2(1f, 0f), new Vector2(-8f, 8f), new Vector2(150f, 58f));
             RetroUI.Panel(cluster, RetroUI.PanelColor);
 
-            RectTransform revBar = RetroUI.Box(cluster, "Revs", new Vector2(0f, 1f), new Vector2(6f, -6f), new Vector2(138f, 8f));
+            // The bar spans the cluster's inner width. Each segment is a fraction of it and fills its
+            // full height, so all segments share the same top and bottom edges at any screen size.
+            RectTransform revBar = RetroUI.Rect(cluster, "Revs", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(6f, -14f), new Vector2(-6f, -6f));
+            RetroUI.Panel(revBar, new Color(0f, 0f, 0f, 0.45f));
             _rev = new Image[RevSegments];
-            float segment = 138f / RevSegments;
             for (int i = 0; i < RevSegments; i++)
             {
-                RectTransform cell = RetroUI.Box(revBar, $"Seg{i}", new Vector2(0f, 0.5f), new Vector2(i * segment, 0f), new Vector2(segment - 1f, 8f));
+                RectTransform cell = RetroUI.Rect(revBar, $"Seg{i}",
+                    new Vector2((float)i / RevSegments, 0f), new Vector2((float)(i + 1) / RevSegments, 1f),
+                    new Vector2(0f, 1f), new Vector2(-1f, -1f));
                 _rev[i] = RetroUI.Panel(cell, RetroUI.Dim);
             }
 
@@ -105,9 +109,8 @@ namespace GTR.UI
         public void SetRace(RaceDirector race)
         {
             _race = race;
-            RectTransform board = RetroUI.Box(_canvas.transform, "Position", new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(96f, 40f));
-            board.pivot = new Vector2(0.5f, 1f);
-            board.anchoredPosition = new Vector2(0f, -8f);
+            // Just right of the lap times, clear of the car/track box in the top right corner.
+            RectTransform board = RetroUI.Box(_canvas.transform, "Position", new Vector2(0f, 1f), new Vector2(134f, -8f), new Vector2(84f, 40f));
             RetroUI.Panel(board, RetroUI.PanelColor);
             _position = RetroUI.Label(RetroUI.Rect(board, "Pos", new Vector2(0f, 0.35f), new Vector2(0.62f, 1f), new Vector2(4f, 0f), Vector2.zero),
                 "1", 24, RetroUI.Accent, TextAnchor.MiddleRight);
