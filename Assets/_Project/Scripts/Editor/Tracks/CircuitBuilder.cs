@@ -22,7 +22,7 @@ namespace GTR.EditorTools.Tracks
         // Cross-section, in metres from the centreline.
         private const float Spacing = 4f;
         private const float RoadHalfWidth = 6f;
-        private const float KerbInner = 5.95f;   // kerbs sit just outside the white edge line
+        private const float KerbInner = 5.8f;    // kerbs start on the white edge line, at the road's edge
         private const float KerbOuter = 7.4f;
         private const float BarrierOffset = 12f;
         private const float ServiceHalfWidth = 5f;
@@ -646,7 +646,7 @@ namespace GTR.EditorTools.Tracks
                     if (roll > chance) continue;
 
                     float y = GroundHeight(ctx, px, pz, out RoadHit hit);
-                    if (hit.Distance < (hit.Main ? 17f : 9f) || hit.Distance > 280f) continue;
+                    if (hit.Distance < (hit.Main ? 17f : 13f) || hit.Distance > 280f) continue;
                     if (hit.Main && hit.PortalDistance < 40f && hit.Distance < 45f) continue;
                     if (hit.Distance < 40f && roll > chance * 0.45f) continue;
                     if (NearBuilding(ctx, px, pz) || NearViewPoint(ctx, px, pz)) continue;
