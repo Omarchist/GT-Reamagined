@@ -22,8 +22,8 @@ namespace GTR.EditorTools.Tracks
         // Cross-section, in metres from the centreline.
         private const float Spacing = 4f;
         private const float RoadHalfWidth = 6f;
-        private const float KerbInner = 5.6f;
-        private const float KerbOuter = 7.2f;
+        private const float KerbInner = 5.95f;   // kerbs sit just outside the white edge line
+        private const float KerbOuter = 7.4f;
         private const float BarrierOffset = 12f;
         private const float ServiceHalfWidth = 5f;
 
@@ -349,7 +349,7 @@ namespace GTR.EditorTools.Tracks
             float target, flat, blend;
             if (hit.Tunnel) { target = hit.Height + TunnelCover; flat = 32f; blend = 50f; }
             else if (hit.Main) { target = hit.Height - GroundBelowRoad; flat = 20f; blend = 45f; }
-            else { target = hit.Height - GroundBelowRoad; flat = 12f; blend = 35f; }
+            else { target = hit.Height - GroundBelowRoad; flat = 18f; blend = 35f; }
 
             float w = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(flat, flat + blend, hit.Distance));
             return Mathf.Lerp(natural, target, w);
@@ -878,8 +878,12 @@ namespace GTR.EditorTools.Tracks
             cornerCam.y = GroundHeight(ctx, cornerCam.x, cornerCam.z, out _) + 14f;
             View("Tightest Corner", cornerCam, apex + Vector3.up);
 
+            // Mid lap: the straightest stretch near half distance, looking down the road.
             int mid = path.Count / 2;
-            View("Mid Lap", path.Points[mid] + Vector3.up * 1.5f, path.Points[path.Wrap(mid + 12)] + Vector3.up * 1.2f);
+            for (int i = path.Count * 2 / 5; i < path.Count * 3 / 5; i++)
+                if (!ctx.Main.Covered[i] && Mathf.Abs(path.Curvature[i]) + Mathf.Abs(path.Curvature[path.Wrap(i + 6)]) <
+                    Mathf.Abs(path.Curvature[mid]) + Mathf.Abs(path.Curvature[path.Wrap(mid + 6)])) mid = i;
+            View("Mid Lap", path.Points[mid] + Vector3.up * 1.5f, path.Points[path.Wrap(mid + 8)] + Vector3.up * 1.2f);
 
             Vector3 centre = Vector3.zero;
             foreach (var p in path.Points) centre += p;
@@ -964,7 +968,7 @@ namespace GTR.EditorTools.Tracks
 
         private static Color CircuitAsphaltPixel(int x, int y, System.Random r)
         {
-            if (x == 1 || x == 30) return new Color(0.86f, 0.86f, 0.84f); // edge lines
+            if (x == 0 || x == 31) return new Color(0.86f, 0.86f, 0.84f); // edge lines
             float n = (float)r.NextDouble() * 0.06f;
             return new Color(0.29f + n, 0.29f + n, 0.31f + n);
         }
