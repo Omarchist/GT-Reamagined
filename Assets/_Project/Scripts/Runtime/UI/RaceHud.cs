@@ -130,6 +130,12 @@ namespace GTR.UI
             _mode.text = mode;
         }
 
+        /// <summary>Shows or hides the whole HUD (hidden behind the results board).</summary>
+        public void SetVisible(bool visible)
+        {
+            if (_canvas != null) _canvas.enabled = visible;
+        }
+
         public void ShowMessage(string text, float seconds = 2.5f)
         {
             if (_message == null) return;
@@ -172,7 +178,7 @@ namespace GTR.UI
                 _raceTime.text = LapTimer.Format(time);
                 int lap = Mathf.Clamp(_laps.LapsCompleted + 1, 1, _race.TotalLaps);
                 _lap.text = me.Finished ? "FINISHED" : _race.LeaderFinished ? $"LAP {lap}/{_race.TotalLaps}  FINAL" : $"LAP {lap}/{_race.TotalLaps}";
-                _time.text = $"TIME {LapTimer.Format(_laps.CurrentLapTime)}";
+                _time.text = $"TIME {LapTimer.Format(me.Finished ? _laps.LastLapTime : _laps.CurrentLapTime)}";
                 _last.text = $"LAST {LapTimer.Format(_laps.LastLapTime)}";
                 _best.text = $"BEST {LapTimer.Format(me.BestLap)}";
                 if (_laps.LapsCompleted != _lastLapCount)

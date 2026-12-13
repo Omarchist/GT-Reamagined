@@ -166,9 +166,8 @@ namespace GTR.Race
         public AIDriver Autopilot(AISkill skill)
         {
             if (_track == null) return null;
-            DrivingAssists aids = _car.Assists.Clone();
-            aids.automaticGearbox = true;
-            _car.Assists = aids;
+            // The same aids the AI cars use (not saved as the player's settings).
+            _car.Assists = new DrivingAssists { abs = true, tractionControl = true, stabilityControl = true, automaticGearbox = true };
             AIDriver driver = _car.GetComponent<AIDriver>();
             if (driver == null) driver = _car.gameObject.AddComponent<AIDriver>();
             driver.Setup(_car, _track, skill, _field.Count > 0 ? _field : null, 7);
@@ -178,6 +177,7 @@ namespace GTR.Race
         private void ShowResults()
         {
             if (_results != null || _director == null) return;
+            _hud.SetVisible(false);
             _results = new GameObject("Results").AddComponent<RaceResults>();
             _results.Build(_camera, _director, _track.DisplayName, Restart, ExitToMenu);
         }

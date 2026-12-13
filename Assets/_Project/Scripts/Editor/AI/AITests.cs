@@ -120,7 +120,14 @@ namespace GTR.EditorTools.AI
                         runners.Add(r);
                     }
                     Simulate(track, runners, 2, 500f);
-                    runners.Sort((a, b) => b.Laps.RaceDistance.CompareTo(a.Laps.RaceDistance));
+                    // Finishers by total time, then the rest by distance covered.
+                    float Total(Runner r) { float t = 0f; foreach (float lap in r.LapTimes) t += lap; return t; }
+                    runners.Sort((a, b) =>
+                    {
+                        bool fa = a.Laps.LapsCompleted >= 2, fb = b.Laps.LapsCompleted >= 2;
+                        if (fa != fb) return fa ? -1 : 1;
+                        return fa ? Total(a).CompareTo(Total(b)) : b.Laps.RaceDistance.CompareTo(a.Laps.RaceDistance);
+                    });
                     report.AppendLine($"{"Pos",3} {"Car",-28} {"laps",4} {"total",9} {"best",9} {"offs",5} {"resets",6}");
                     for (int i = 0; i < runners.Count; i++)
                     {
