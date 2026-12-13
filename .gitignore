@@ -43,3 +43,6 @@ crashlytics-build.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Preview captures
+/[Ss]creenshots/
