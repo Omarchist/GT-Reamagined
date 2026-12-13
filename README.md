@@ -46,6 +46,25 @@ added once, from the official URP template:
 | Reset car | R | Select / Share |
 | Toggle help | F1 | |
 
+### Copperleaf Hills
+
+An original short, technical circuit in wooded autumn hills, with a tunnel through a ridge,
+a climbing hairpin and downhill esses. Build it from **GTR → Tracks → Copperleaf Hills**:
+
+| Layout | Length | What it uses |
+| --- | --- | --- |
+| Original | 2.35 km | Main straight, Maple climb, ridge tunnel, Lantern hairpin, north esses, Orchard bypass, western descent |
+| GP | 2.6 km | The full venue: the Original loop plus the Summit loop and its hilltop hairpin |
+| East | 1.5 km | Main straight, tunnel and hairpin, back down the Link road chicane |
+| West | 1.85 km | Up the Link road, Summit loop, western descent |
+
+Each layout is its own scene in `Assets/_Project/Scenes/Tracks/`. Parts of the venue a layout
+doesn't use appear as closed-off service roads. The scenes and their meshes are generated, so
+they are not committed: build them once after cloning (**Build All Layouts**, about a minute).
+
+**GTR → Tracks → Copperleaf Hills → Capture Previews Of All Layouts** saves dithered 320×240
+screenshots of each layout to the `Screenshots` folder.
+
 The car in Phase 1 is a placeholder for testing the look and controls. Real driving
 physics arrive in Phase 2.
 
@@ -70,7 +89,9 @@ Assets/_Project/
     Vehicles/        cars
     Cameras/         chase / bumper / hood cameras
     UI/              HUD
+    Tracks/          track info (name, layout, centreline)
   Scripts/Editor/    editor tools (GTR.Editor assembly)
+    Tracks/          circuit builder, track definitions, preview capture
   Shaders/           GTR/Retro Lit, GTR/Retro Screen
   Scenes/            scenes
   Generated/         assets created by editor tools

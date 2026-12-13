@@ -20,11 +20,11 @@ namespace GTR.EditorTools
     /// </summary>
     public static class TestSceneBuilder
     {
-        private const string Root = "Assets/_Project";
+        internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/TestTrack.unity";
-        private const string GeneratedDir = Root + "/Generated";
-        private const string RetroLitShader = "GTR/Retro Lit";
-        private const string RetroScreenShader = "GTR/Retro Screen";
+        internal const string GeneratedDir = Root + "/Generated";
+        internal const string RetroLitShader = "GTR/Retro Lit";
+        internal const string RetroScreenShader = "GTR/Retro Screen";
 
         private static readonly Color SkyColor = new Color(0.55f, 0.70f, 0.90f);
 
@@ -128,29 +128,47 @@ namespace GTR.EditorTools
                 block.GetComponent<MeshRenderer>().sharedMaterial = blockMats[random.Next(blockMats.Length)];
             }
 
-            // ---------- Car ----------
+            // ---------- Car, camera and HUD ----------
             Vector3 start = trackPoints[0];
             Vector3 startDir = (trackPoints[1] - trackPoints[0]).normalized;
-            GameObject car = BuildPlaceholderCar(carPaint, carGlass, tyre);
-            car.transform.SetPositionAndRotation(start + Vector3.up * 0.6f, Quaternion.LookRotation(startDir));
+            CreatePlayerRig(start + Vector3.up * 0.6f, Quaternion.LookRotation(startDir), screen, SkyColor, 600f,
+                carPaint, carGlass, tyre);
 
-            // ---------- Camera ----------
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddSceneToBuild(ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"GTR: built {ScenePath}. Press Play to drive.");
+        }
+
+        // ------------------------------------------------------------------ car
+
+        /// <summary>
+        /// Places the placeholder car with the retro chase camera and debug HUD.
+        /// Shared by the test scene and the track builders.
+        /// </summary>
+        internal static GameObject CreatePlayerRig(Vector3 position, Quaternion rotation, Shader screenShader,
+            Color skyColor, float farClip, Material paint, Material glass, Material tyre)
+        {
+            GameObject car = BuildPlaceholderCar(paint, glass, tyre);
+            car.transform.SetPositionAndRotation(position, rotation);
+            Vector3 forward = rotation * Vector3.forward;
+
             var camObject = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camObject.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = SkyColor;
+            cam.backgroundColor = skyColor;
             cam.fieldOfView = 60f;
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 600f;
+            cam.farClipPlane = farClip;
             cam.allowMSAA = false;
             cam.allowHDR = false;
 
             var retro = camObject.AddComponent<RetroCamera>();
-            SetField(retro, "screenShader", screen);
+            SetField(retro, "screenShader", screenShader);
 
             var chase = camObject.AddComponent<ChaseCamera>();
             SetField(chase, "target", car.transform);
-            camObject.transform.position = car.transform.position - startDir * 6f + Vector3.up * 2f;
+            camObject.transform.position = car.transform.position - forward * 6f + Vector3.up * 2f;
             camObject.transform.LookAt(car.transform);
 
             var input = car.GetComponent<PlayerDriverInput>();
@@ -162,14 +180,9 @@ namespace GTR.EditorTools
             SetField(hud, "car", controller);
             SetField(hud, "driverInput", input);
             SetField(hud, "chaseCamera", chase);
-
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AddSceneToBuild(ScenePath);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"GTR: built {ScenePath}. Press Play to drive.");
+            return car;
         }
 
-        // ------------------------------------------------------------------ car
 
         private static GameObject BuildPlaceholderCar(Material paint, Material glass, Material tyre)
         {
@@ -310,15 +323,15 @@ namespace GTR.EditorTools
 
         // ------------------------------------------------------------ assets
 
-        private delegate Color PixelFunc(int x, int y, System.Random random);
+        internal delegate Color PixelFunc(int x, int y, System.Random random);
 
-        private static Color GrassPixel(int x, int y, System.Random r)
+        internal static Color GrassPixel(int x, int y, System.Random r)
         {
             float n = (float)r.NextDouble();
             return Color.Lerp(new Color(0.24f, 0.42f, 0.16f), new Color(0.33f, 0.52f, 0.20f), n);
         }
 
-        private static Color AsphaltPixel(int x, int y, System.Random r)
+        internal static Color AsphaltPixel(int x, int y, System.Random r)
         {
             if (x == 0 || x == 31) return new Color(0.85f, 0.85f, 0.85f); // edge lines
             if ((x == 15 || x == 16) && (y % 16) < 8) return new Color(0.85f, 0.85f, 0.85f); // centre dashes
@@ -326,12 +339,12 @@ namespace GTR.EditorTools
             return new Color(0.27f + n, 0.27f + n, 0.29f + n);
         }
 
-        private static Color KerbPixel(int x, int y, System.Random r)
+        internal static Color KerbPixel(int x, int y, System.Random r)
         {
             return (y / 8) % 2 == 0 ? new Color(0.85f, 0.12f, 0.10f) : new Color(0.92f, 0.92f, 0.92f);
         }
 
-        private static Texture2D MakeTexture(string name, int size, PixelFunc pixel)
+        internal static Texture2D MakeTexture(string name, int size, PixelFunc pixel)
         {
             string path = $"{GeneratedDir}/{name}.png";
             var random = new System.Random(name.GetHashCode());
@@ -352,7 +365,7 @@ namespace GTR.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static Material MakeMaterial(string name, Shader shader, Texture texture, Vector2 tiling, Color? color = null)
+        internal static Material MakeMaterial(string name, Shader shader, Texture texture, Vector2 tiling, Color? color = null)
         {
             string path = $"{GeneratedDir}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -369,7 +382,7 @@ namespace GTR.EditorTools
             return material;
         }
 
-        private static Mesh SaveMesh(Mesh mesh, string name)
+        internal static Mesh SaveMesh(Mesh mesh, string name)
         {
             string path = $"{GeneratedDir}/{name}.asset";
             AssetDatabase.DeleteAsset(path);
@@ -380,14 +393,14 @@ namespace GTR.EditorTools
 
         // ------------------------------------------------------------- helpers
 
-        private static void SetField(Object target, string field, Object value)
+        internal static void SetField(Object target, string field, Object value)
         {
             var so = new SerializedObject(target);
             so.FindProperty(field).objectReferenceValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = Path.GetDirectoryName(path).Replace('\\', '/');
@@ -395,7 +408,7 @@ namespace GTR.EditorTools
             AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
 
-        private static void AddSceneToBuild(string path)
+        internal static void AddSceneToBuild(string path)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             if (scenes.Exists(s => s.path == path)) return;
