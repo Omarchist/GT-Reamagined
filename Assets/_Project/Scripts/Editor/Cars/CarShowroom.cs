@@ -27,6 +27,10 @@ namespace GTR.EditorTools.Cars
         private const int Height = 240;
         private const int Upscale = 4;
         private const int ColorLevels = 32;
+        private const float FieldOfView = 34f;
+        private const float LineupAzimuth = 28f;
+        private const float LineupElevation = 22f;
+        private const float FrameMargin = 0.04f;   // of the image, on every side of the line-up
         private static readonly int SnapResolutionId = Shader.PropertyToID("_GTR_SnapResolution");
         private static readonly Color Background = new Color(0.55f, 0.62f, 0.72f);
 
@@ -119,10 +123,11 @@ namespace GTR.EditorTools.Cars
                     Quaternion.identity);
                 lineup.Add(car);
             }
-            float width = models.Count * spacing;
-            var centre = new Vector3(0f, 0.6f, 0f);
-            Save(dir, "_lineup", centre, 28f, 22f, width * 1.1f + 4f, true);
-            Save(dir, "_lineup_clean", centre, 28f, 22f, width * 1.1f + 4f, false);
+            var carBounds = new List<Bounds>();
+            foreach (GameObject car in lineup) carBounds.Add(WorldBounds(car));
+            FrameAll(carBounds, LineupAzimuth, LineupElevation, out Vector3 centre, out float lineupDistance);
+            Save(dir, "_lineup", centre, LineupAzimuth, LineupElevation, lineupDistance, true);
+            Save(dir, "_lineup_clean", centre, LineupAzimuth, LineupElevation, lineupDistance, false);
             foreach (GameObject car in lineup) Object.DestroyImmediate(car);
             Object.DestroyImmediate(groundMaterial);
 
@@ -232,13 +237,97 @@ namespace GTR.EditorTools.Cars
         private static void Save(string dir, string name, Vector3 target, float azimuth, float elevation,
             float distance, bool retro)
         {
+            Orbit(target, azimuth, elevation, distance, out Vector3 position, out Quaternion rotation);
+            byte[] png = retro ? RenderRetro(position, rotation) : RenderClean(position, rotation);
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), png);
+        }
+
+        /// <summary>Camera pose looking at target from an azimuth (0 = in front of the car) and elevation.</summary>
+        private static void Orbit(Vector3 target, float azimuth, float elevation, float distance,
+            out Vector3 position, out Quaternion rotation)
+        {
             float az = azimuth * Mathf.Deg2Rad;
             float el = elevation * Mathf.Deg2Rad;
             Vector3 offset = new Vector3(Mathf.Sin(az) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Cos(az) * Mathf.Cos(el));
-            Vector3 position = target + offset * distance;
-            Quaternion rotation = Quaternion.LookRotation(target - position, Vector3.up);
-            byte[] png = retro ? RenderRetro(position, rotation) : RenderClean(position, rotation);
-            File.WriteAllBytes(Path.Combine(dir, name + ".png"), png);
+            position = target + offset * distance;
+            rotation = Quaternion.LookRotation(target - position, Vector3.up);
+        }
+
+        /// <summary>
+        /// Finds a target and distance that fit every box in the frame with a margin, centred in the
+        /// image (seen at an angle, the near end of a line-up looks bigger than the far end).
+        /// </summary>
+        private static void FrameAll(List<Bounds> boxes, float azimuth, float elevation,
+            out Vector3 target, out float distance)
+        {
+            Bounds all = boxes[0];
+            foreach (Bounds b in boxes) all.Encapsulate(b);
+            target = all.center;
+            Camera cam = MakeCamera(Vector3.zero, Quaternion.identity);
+            try
+            {
+                distance = FitDistance(cam, boxes, target, azimuth, elevation);
+                float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    Rect r = ViewportRect(cam, boxes);
+                    target += cam.transform.right * ((r.center.x - 0.5f) * 2f * tanHalf * cam.aspect * distance)
+                            + cam.transform.up * ((r.center.y - 0.5f) * 2f * tanHalf * distance);
+                    distance = FitDistance(cam, boxes, target, azimuth, elevation);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(cam.gameObject);
+            }
+        }
+
+        // Smallest distance at which every box is inside the frame; leaves cam posed there.
+        private static float FitDistance(Camera cam, List<Bounds> boxes, Vector3 target, float azimuth,
+            float elevation)
+        {
+            float near = 0.5f, far = 1000f;
+            for (int i = 0; i < 32; i++)
+            {
+                float mid = (near + far) * 0.5f;
+                PlaceCamera(cam, target, azimuth, elevation, mid);
+                Rect r = ViewportRect(cam, boxes);
+                bool fits = r.xMin >= FrameMargin && r.xMax <= 1f - FrameMargin &&
+                            r.yMin >= FrameMargin && r.yMax <= 1f - FrameMargin;
+                if (fits) far = mid; else near = mid;
+            }
+            PlaceCamera(cam, target, azimuth, elevation, far);
+            return far;
+        }
+
+        private static void PlaceCamera(Camera cam, Vector3 target, float azimuth, float elevation, float distance)
+        {
+            Orbit(target, azimuth, elevation, distance, out Vector3 position, out Quaternion rotation);
+            cam.transform.SetPositionAndRotation(position, rotation);
+        }
+
+        // Screen extent of the boxes' corners in viewport units (0..1); a corner behind the camera
+        // counts as far outside the frame.
+        private static Rect ViewportRect(Camera cam, List<Bounds> boxes)
+        {
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            foreach (Bounds b in boxes)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3(
+                        (i & 1) == 0 ? b.min.x : b.max.x,
+                        (i & 2) == 0 ? b.min.y : b.max.y,
+                        (i & 4) == 0 ? b.min.z : b.max.z);
+                    Vector3 v = cam.WorldToViewportPoint(corner);
+                    if (v.z <= cam.nearClipPlane) return new Rect(-10f, -10f, 20f, 20f);
+                    xMin = Mathf.Min(xMin, v.x);
+                    xMax = Mathf.Max(xMax, v.x);
+                    yMin = Mathf.Min(yMin, v.y);
+                    yMax = Mathf.Max(yMax, v.y);
+                }
+            }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
         }
 
         private static Camera MakeCamera(Vector3 position, Quaternion rotation)
@@ -249,7 +338,8 @@ namespace GTR.EditorTools.Cars
             cam.transform.SetPositionAndRotation(position, rotation);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Background;
-            cam.fieldOfView = 34f;
+            cam.fieldOfView = FieldOfView;
+            cam.aspect = (float)Width / Height;
             cam.nearClipPlane = 0.3f;
             cam.farClipPlane = 500f;
             cam.allowMSAA = false;
