@@ -66,7 +66,8 @@ they are not committed: build them once after cloning (**Build All Layouts**, ab
 screenshots of each layout to the `Screenshots` folder.
 
 You drive the Hoshiro Raiden RS (one of the cars below) with placeholder arcade handling
-for testing the look and controls. Real driving physics arrive in Phase 2.
+for testing the look and controls: about 4 s to 100 km/h and 250 km/h flat out (tune it on the
+car's **Test Car Controller**). Real driving physics arrive in Phase 2.
 
 To open the editor straight into a drive from the command line, run Unity with
 `-executeMethod GTR.EditorTools.QuickPlay.CopperleafGP` (or `QuickPlay.TestTrack`): it builds
@@ -87,6 +88,9 @@ Select **Main Camera** and adjust **Retro Camera** while playing:
 
 - **Vertical Resolution**: 240 is the classic look, 480 is sharper.
 - **Snap Resolution Override**: lower values make vertices wobble more.
+- **Texture Warp Start**: textures nearer than this (15 m by default) are drawn perspective-correct;
+  further away they warp like a 90s console's. Bringing it much closer makes the big ground
+  polygons at the bottom of the screen smear.
 - **Colour Levels** and **Dither Strength**: 32 levels is 15-bit colour.
 
 Each material using **GTR/Retro Lit** also has **Vertex Snap Strength** and

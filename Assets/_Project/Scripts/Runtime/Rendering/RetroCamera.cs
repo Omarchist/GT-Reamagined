@@ -6,13 +6,15 @@ namespace GTR.Rendering
     /// <summary>
     /// Renders this camera into a small render texture (e.g. 240 lines tall) and shows it
     /// full-screen with point filtering, colour depth reduction and dithering.
-    /// Also publishes the virtual resolution so the Retro Lit shader can snap vertices to it.
+    /// Also publishes the virtual resolution so the Retro Lit shader can snap vertices to it, and
+    /// the distance where its affine texture warp starts.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [DisallowMultipleComponent]
     public class RetroCamera : MonoBehaviour
     {
         private static readonly int SnapResolutionId = Shader.PropertyToID("_GTR_SnapResolution");
+        private static readonly int AffineStartId = Shader.PropertyToID("_GTR_AffineStart");
         private static readonly int ColorLevelsId = Shader.PropertyToID("_ColorLevels");
         private static readonly int DitherStrengthId = Shader.PropertyToID("_DitherStrength");
 
@@ -22,6 +24,12 @@ namespace GTR.Rendering
 
         [Tooltip("Vertex snap grid. 0 uses the render resolution; lower values wobble more.")]
         [SerializeField] private Vector2Int snapResolutionOverride = Vector2Int.zero;
+
+        [Header("Texture warp")]
+        [Tooltip("Textures nearer the camera than this (metres) are drawn perspective-correct; further away " +
+                 "they warp like a 90s console's. Lower values bring the warp closer, which smears the " +
+                 "big ground polygons at the bottom of the screen.")]
+        [Range(1f, 100f)] [SerializeField] private float textureWarpStart = 15f;
 
         [Header("Colour")]
         [Tooltip("32 levels per channel = 15-bit colour.")]
@@ -59,6 +67,7 @@ namespace GTR.Rendering
             if (_output != null) Destroy(_output);
             if (_screenMaterial != null) Destroy(_screenMaterial);
             Shader.SetGlobalVector(SnapResolutionId, Vector4.zero);
+            Shader.SetGlobalFloat(AffineStartId, 0f);
         }
 
         private void LateUpdate()
@@ -108,6 +117,7 @@ namespace GTR.Rendering
                 ? (Vector2)snapResolutionOverride
                 : new Vector2(width, height);
             Shader.SetGlobalVector(SnapResolutionId, new Vector4(snap.x, snap.y, 0f, 0f));
+            Shader.SetGlobalFloat(AffineStartId, textureWarpStart);
         }
 
         private void CreateOutput()

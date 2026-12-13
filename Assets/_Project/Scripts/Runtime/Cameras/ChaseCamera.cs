@@ -19,6 +19,9 @@ namespace GTR.Cameras
         [Tooltip("Higher = stiffer follow.")]
         [SerializeField] private float positionDamping = 8f;
         [SerializeField] private float rotationDamping = 4f;
+        [Tooltip("How far the camera may trail behind its usual spot at speed, in metres, so a fast car " +
+                 "doesn't pull away from it.")]
+        [SerializeField] private float maxLag = 3f;
 
         [Header("In-car views (local to the car)")]
         [SerializeField] private Vector3 bumperOffset = new Vector3(0f, 0.55f, 2.2f);
@@ -65,7 +68,10 @@ namespace GTR.Cameras
             _yaw = Mathf.LerpAngle(_yaw, target.eulerAngles.y, rotationBlend);
             Quaternion yawRotation = Quaternion.Euler(0f, _yaw, 0f);
             Vector3 desired = target.position + yawRotation * new Vector3(0f, height, -distance);
-            transform.position = Vector3.Lerp(transform.position, desired, positionBlend);
+            Vector3 position = Vector3.Lerp(transform.position, desired, positionBlend);
+            Vector3 lag = position - desired;
+            if (lag.sqrMagnitude > maxLag * maxLag) position = desired + lag.normalized * maxLag;
+            transform.position = position;
             transform.LookAt(target.position + Vector3.up * lookHeight);
         }
 

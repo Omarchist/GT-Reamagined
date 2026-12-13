@@ -85,7 +85,8 @@ Keep names fictional: no real manufacturer names, badges or another game's brand
 the faceted shading), no cameras, lights or animation, and an embedded material that uses
 **GTR/Retro Lit** with the paint texture. Textures are point-filtered for crisp texels.
 Cars use half-strength affine texture warp so liveries and plates stay readable; change
-`CarAffineStrength` there, or the material's slider, to taste.
+`CarAffineStrength` there, or the material's slider, to taste. Like everything else, the warp
+only shows beyond the Retro Camera's **Texture Warp Start** distance (15 m by default).
 
 Each model is a single hierarchy:
 
