@@ -42,7 +42,7 @@ namespace GTR.EditorTools
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
             Camera cam = Camera.main;
-            GameObject car = GameObject.Find("Test Car");
+            GameObject car = GameObject.Find(GTR.Vehicles.CarFactory.PlayerCarName);
             if (cam == null || car == null)
                 throw new InvalidOperationException("Run GTR > Build Test Scene first.");
 
