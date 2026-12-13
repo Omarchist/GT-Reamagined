@@ -50,5 +50,5 @@ Thumbs.db
 /[Aa]ssets/_Project/Scenes/Tracks/
 /[Aa]ssets/_Project/Scenes/Tracks.meta
 
-# Preview images from GTR > Tracks > Capture Previews
-/Screenshots/
+# Preview captures
+/[Ss]creenshots/
