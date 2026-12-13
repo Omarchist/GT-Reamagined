@@ -52,3 +52,8 @@ Thumbs.db
 
 # Preview captures
 /[Ss]creenshots/
+
+# Blender car generator: Python bytecode and Blender backup files
+__pycache__/
+*.pyc
+*.blend1
