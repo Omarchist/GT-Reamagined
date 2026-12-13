@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: peyrac_vif_19
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: peyrac_vif_19
+  manufacturer: Peyrac
+  modelName: Vif 1.9
+  year: 1989
+  carClass: Hot hatch
+  layout: 0
+  description: Light, eager and happy to lift a rear wheel. Momentum is everything.
+  model: {fileID: 919132149155446097, guid: 0f33586d10784c2ea812bd71e6d191b6, type: 3}
+  massKg: 920
+  frontWeight: 0.62
+  centreOfMassHeight: 0.48
+  peakPowerPS: 130
+  peakPowerRpm: 6000
+  peakTorqueRpm: 4750
+  torqueRise: 1.12
+  idleRpm: 850
+  redlineRpm: 6900
+  engineInertia: 0.12
+  gearRatios:
+  - 3.25
+  - 1.85
+  - 1.28
+  - 0.97
+  - 0.76
+  reverseRatio: 3.3
+  finalDrive: 4.3859696
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0.1
+  topSpeedKmh: 205
+  dragArea: 0.63560784
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 1
+  wheelRadius: 0.285
+  brakeStrengthG: 1.2
+  brakeBiasFront: 0.7
+  suspensionFrequency: 1.8
+  dampingRatio: 0.4
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.4
+  antiRollRear: 0.8
+  maxSteerAngle: 36
+  steerHalfSpeedKmh: 110

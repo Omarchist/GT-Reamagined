@@ -9,6 +9,19 @@ All cars, tracks, brands and art are fictional and made for this project.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the development phases.
 
+## Screenshots
+
+Phase 2 (driving, cars and menus):
+
+| | |
+| --- | --- |
+| ![Title screen](docs/screenshots/phase2/01-title-screen.png) | ![Car select: Hoshiro Raiden RS](docs/screenshots/phase2/02-car-select-hoshiro-raiden-rs.png) |
+| Title screen | Car select: Hoshiro Raiden RS |
+| ![Car select: Hoshiro Pico 1.3](docs/screenshots/phase2/03-car-select-hoshiro-pico.png) | ![Track select](docs/screenshots/phase2/04-track-select.png) |
+| Car select: Hoshiro Pico 1.3 | Track select |
+| ![Options](docs/screenshots/phase2/05-options.png) | ![In race at Copperleaf Hills](docs/screenshots/phase2/06-in-race-copperleaf-hills.png) |
+| Options | In race at Copperleaf Hills Original |
+
 ## Requirements
 
 - Unity 6.7 LTS (6000.7.x) via Unity Hub

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: arklund_fjell_turbo
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: arklund_fjell_turbo
+  manufacturer: Arklund
+  modelName: Fjell Turbo
+  year: 1993
+  carClass: Estate
+  layout: 1
+  description: A turbo brick that hauls the family and embarrasses sports cars.
+  model: {fileID: 919132149155446097, guid: 78e6fda7b8594516b321bd90fd0a48b2, type: 3}
+  massKg: 1520
+  frontWeight: 0.55
+  centreOfMassHeight: 0.52
+  peakPowerPS: 225
+  peakPowerRpm: 5300
+  peakTorqueRpm: 2800
+  torqueRise: 1.3
+  idleRpm: 850
+  redlineRpm: 6300
+  engineInertia: 0.12
+  gearRatios:
+  - 3.54
+  - 2.05
+  - 1.38
+  - 1
+  - 0.81
+  reverseRatio: 3.3
+  finalDrive: 3.3935933
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0.2
+  topSpeedKmh: 235
+  dragArea: 0.7396634
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 0.98
+  wheelRadius: 0.305
+  brakeStrengthG: 1.15
+  brakeBiasFront: 0.66
+  suspensionFrequency: 1.5
+  dampingRatio: 0.38
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.6
+  antiRollRear: 0.4
+  maxSteerAngle: 34
+  steerHalfSpeedKmh: 110
