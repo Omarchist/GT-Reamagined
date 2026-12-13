@@ -137,7 +137,7 @@ namespace GTR.EditorTools.Cars
                 PowerPS = 75f, PowerRpm = 6000f, TorqueRpm = 4000f, TorqueRise = 1.1f, Redline = 6800f,
                 Gears = new[] { 3.42f, 1.84f, 1.21f, 0.94f, 0.76f },
                 Lsd = 0f, TopSpeed = 168f, Grip = 0.93f, BrakeG = 1.1f, BrakeBias = 0.7f,
-                SpringHz = 1.6f, Damping = 0.36f, ArbFront = 0.3f, ArbRear = 0.6f, Steer = 38f,
+                SpringHz = 1.6f, Damping = 0.4f, ArbFront = 0.45f, ArbRear = 0.4f, Steer = 38f,
             },
         };
 
