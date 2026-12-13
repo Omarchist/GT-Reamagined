@@ -22,6 +22,8 @@ namespace GTR.UI
         [SerializeField] private float turnSpeed = 24f;
         [SerializeField] private int menuResolution = 360;
 
+        private static readonly Color SolidPanel = new Color(0.04f, 0.06f, 0.12f, 0.94f);
+
         private CarCatalog _cars;
         private TrackCatalog _tracks;
         private MenuPage _screen;
@@ -139,7 +141,7 @@ namespace GTR.UI
 
             float height = 18f + 15f * (available.Count + 1);
             RectTransform panel = RetroUI.Box(_trackPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(220f, height));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _trackMenu = new MenuList(list, menuCamera, 11, 15f);
             foreach (TrackCatalog.Entry entry in available)
@@ -165,7 +167,7 @@ namespace GTR.UI
                 "OPTIONS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
 
             RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 120f));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
 
             DrivingAssists aids = GameSession.Assists.Clone();
