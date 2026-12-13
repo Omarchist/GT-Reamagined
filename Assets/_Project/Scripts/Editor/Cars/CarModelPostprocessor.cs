@@ -21,7 +21,7 @@ namespace GTR.EditorTools.Cars
         private const float CarAffineStrength = 0.5f;
 
         // Bump to re-run the import settings on every car asset.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         private static bool IsCarAsset(string path) =>
             path.Replace('\\', '/').StartsWith(CarsFolder, System.StringComparison.OrdinalIgnoreCase);
@@ -54,9 +54,11 @@ namespace GTR.EditorTools.Cars
             AnimationClip[] animations)
         {
             if (!IsCarAsset(assetPath)) return;
-            // Re-import the car if the shader arrives later (e.g. on a fresh checkout).
-            context.DependsOnSourceAsset(RetroLitShaderPath);
-            Shader shader = Shader.Find(RetroLitShader);
+            // Shader.Find doesn't see project shaders while models import on a fresh checkout,
+            // so load the shader asset itself; the dependency makes Unity import it first.
+            context.DependsOnArtifact(RetroLitShaderPath);
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(RetroLitShaderPath);
+            if (shader == null) shader = Shader.Find(RetroLitShader);
             if (shader == null)
             {
                 Debug.LogWarning($"GTR: shader '{RetroLitShader}' not found while importing {assetPath}.");
