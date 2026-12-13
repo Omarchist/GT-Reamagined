@@ -145,8 +145,9 @@ namespace GTR.EditorTools.Tracks
                 if (k > 0) distance += path.SegmentLength(path.Wrap(first + k - 1));
                 Vector3 p = path.Points[i];
                 Vector3 r = path.Right[i];
-                Vector3 pa = p + r * a.x + Vector3.up * a.y;
-                Vector3 pb = p + r * b.x + Vector3.up * b.y;
+                float bend = path.Curvature[i];
+                Vector3 pa = p + r * InsideLimit(a.x, bend) + Vector3.up * a.y;
+                Vector3 pb = p + r * InsideLimit(b.x, bend) + Vector3.up * b.y;
                 Vector3 n = Vector3.Cross(path.Forward[i], pb - pa).normalized;
                 float v = distance / vLength;
                 _vertices.Add(pa); _normals.Add(n); _uvs.Add(new Vector2(0f, v)); _colors.Add(color);
@@ -158,6 +159,18 @@ namespace GTR.EditorTools.Tracks
                 _triangles.Add(ia); _triangles.Add(na); _triangles.Add(ib);
                 _triangles.Add(ib); _triangles.Add(na); _triangles.Add(nb);
             }
+        }
+
+        /// <summary>
+        /// On the inside of a tight bend, offsets wider than the bend radius would fold the strip
+        /// over itself; keep them just inside the radius instead.
+        /// </summary>
+        private static float InsideLimit(float lateral, float curvature)
+        {
+            // Positive curvature turns right, so the inside is positive lateral.
+            if (Mathf.Abs(curvature) < 1e-4f || Mathf.Sign(lateral) != Mathf.Sign(curvature)) return lateral;
+            float limit = 0.85f / Mathf.Abs(curvature);
+            return Mathf.Abs(lateral) > limit ? Mathf.Sign(lateral) * limit : lateral;
         }
 
         /// <summary>Extrudes a polyline cross-section; each piece gets its own hard-edged strip.</summary>

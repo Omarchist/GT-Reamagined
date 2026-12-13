@@ -89,7 +89,7 @@ namespace GTR.EditorTools.Tracks
         {
             Directory.CreateDirectory(OutputDir);
             int count = 0;
-            foreach (var info in Object.FindObjectsByType<TrackInfo>(FindObjectsSortMode.None))
+            foreach (var info in Object.FindObjectsByType<TrackInfo>())
             {
                 Transform views = info.transform.Find("Preview Views");
                 if (views == null) continue;
@@ -97,7 +97,12 @@ namespace GTR.EditorTools.Tracks
                 string prefix = $"{info.TrackName}_{info.LayoutName}".Replace(" ", "");
                 foreach (Transform view in views)
                 {
-                    byte[] png = Render(view.position, view.rotation, background);
+                    // The overview is far above the track, where the race-distance fog would hide everything.
+                    bool fog = RenderSettings.fog;
+                    if (view.name == "Aerial") RenderSettings.fog = false;
+                    byte[] png;
+                    try { png = Render(view.position, view.rotation, background); }
+                    finally { RenderSettings.fog = fog; }
                     string file = Path.Combine(OutputDir, $"{prefix}_{view.name.Replace(" ", "")}.png");
                     File.WriteAllBytes(file, png);
                     count++;

@@ -32,6 +32,7 @@ namespace GTR.EditorTools.Tracks
         private const float TunnelCover = 8.5f;       // ground height above the road over a tunnel
         private const float PortalWidth = 34f;        // half width of the portal wall
         private const int PortalSamples = 6;          // length of the portal aprons, in samples
+        private const int PortalExtension = 3;        // concrete tunnel continues this many samples past the hillside
 
         private const float GroundCell = 8f;
         private const float GroundMargin = 260f;
@@ -67,7 +68,8 @@ namespace GTR.EditorTools.Tracks
             public bool[] Built;                 // service roads: which samples exist
             public List<Vector2Int> Tunnels = new List<Vector2Int>(); // main road: [entry, exit] sample ranges
             public float[] PortalDistance;       // main road: distance along the road to the nearest portal
-            public bool[] InTunnel;              // per segment
+            public bool[] InTunnel;              // per segment, under the hill
+            public bool[] Covered;               // per segment, inside tunnel walls (InTunnel plus the portal extensions)
         }
 
         private struct RoadHit
@@ -91,6 +93,7 @@ namespace GTR.EditorTools.Tracks
             public Rect GroundBounds;
             public Vector2 NoiseOffset;
             public Materials Mat;
+            public readonly List<Vector3> ViewPoints = new List<Vector3>();
         }
 
         private sealed class Materials
@@ -139,11 +142,11 @@ namespace GTR.EditorTools.Tracks
                 EditorUtility.DisplayProgressBar("GTR", $"{spec.TrackName} {layout.Name}: shaping the hills", 0.4f);
                 BuildGround(ctx, root.transform);
                 EditorUtility.DisplayProgressBar("GTR", $"{spec.TrackName} {layout.Name}: planting trees", 0.7f);
+                BuildPreviewViews(ctx, root.transform);
                 BuildTrees(ctx, root.transform);
                 BuildBuildings(ctx, root.transform);
                 BuildStartArea(ctx, root.transform);
                 BuildMarshalPosts(ctx, root.transform);
-                BuildPreviewViews(ctx, root.transform);
 
                 // Car on the grid, 20 m behind the line.
                 TrackPath path = ctx.Main.Path;
@@ -153,7 +156,6 @@ namespace GTR.EditorTools.Tracks
 
                 string scenePath = ScenePathFor(spec, layout);
                 EditorSceneManager.SaveScene(scene, scenePath);
-                AddSceneToBuild(scenePath);
                 AssetDatabase.SaveAssets();
                 Debug.Log($"GTR: built {scenePath} ({path.Length / 1000f:0.00} km). Press Play to drive.");
                 return scenePath;
@@ -202,11 +204,13 @@ namespace GTR.EditorTools.Tracks
             main.Tunnels = FindTunnels(spec, main.Path);
             int n = main.Path.Count;
             main.InTunnel = new bool[n];
+            main.Covered = new bool[n];
             main.PortalDistance = new float[n];
             var portals = new List<float>();
             foreach (var t in main.Tunnels)
             {
                 for (int i = t.x; i < t.y; i++) main.InTunnel[main.Path.Wrap(i)] = true;
+                for (int i = t.x - PortalExtension; i < t.y + PortalExtension; i++) main.Covered[main.Path.Wrap(i)] = true;
                 portals.Add(main.Path.Distance[main.Path.Wrap(t.x)]);
                 portals.Add(main.Path.Distance[main.Path.Wrap(t.y)]);
             }
@@ -419,7 +423,7 @@ namespace GTR.EditorTools.Tracks
 
             var verges = new MeshBuilder();
             var barriers = new MeshBuilder();
-            foreach (var run in Runs(n, i => !main.InTunnel[i]))
+            foreach (var run in Runs(n, i => !main.Covered[i]))
             {
                 int first = run.x, count = run.y;
                 verges.AddStrip(path, first, count, new Vector2(-BarrierOffset, -0.03f), new Vector2(-RoadHalfWidth + 0.2f, -0.03f), 6f, Color.white);
@@ -440,14 +444,14 @@ namespace GTR.EditorTools.Tracks
             var kerbLeft = new bool[n];
             for (int i = 0; i < n; i++)
             {
-                if (main.InTunnel[i]) continue;
+                if (main.Covered[i]) continue;
                 float k = path.Curvature[i];
                 bool right = k > 1f / 110f || k < -1f / 55f;
                 bool left = k < -1f / 110f || k > 1f / 55f;
                 for (int d = -3; d <= 3; d++)
                 {
                     int j = path.Wrap(i + d);
-                    if (main.InTunnel[j]) continue;
+                    if (main.Covered[j]) continue;
                     kerbRight[j] |= right;
                     kerbLeft[j] |= left;
                 }
@@ -492,6 +496,7 @@ namespace GTR.EditorTools.Tracks
         private static void BuildServiceRoads(Context ctx, Transform parent)
         {
             var mesh = new MeshBuilder();
+            var blocks = new MeshBuilder();
             foreach (var road in ctx.Roads)
             {
                 if (road.Main) continue;
@@ -501,9 +506,30 @@ namespace GTR.EditorTools.Tracks
                 {
                     if (run.y < 2) continue;
                     mesh.AddStrip(road.Path, run.x, run.y, new Vector2(-ServiceHalfWidth, -0.05f), new Vector2(ServiceHalfWidth, -0.05f), 12f, Color.white);
+                    AddRoadBlock(blocks, road.Path, run.x, -1f);
+                    AddRoadBlock(blocks, road.Path, run.x + run.y, 1f);
                 }
             }
             if (!mesh.IsEmpty) AddMeshObject(ctx, parent, "Service Roads", mesh.ToMesh("ServiceRoads"), ctx.Mat.ServiceAsphalt, false);
+            if (!blocks.IsEmpty) AddMeshObject(ctx, parent, "Service Road Barriers", blocks.ToMesh("ServiceRoadBarriers"), ctx.Mat.Props, true);
+        }
+
+        /// <summary>A red and white board across a closed service road, a little in from its end.</summary>
+        private static void AddRoadBlock(MeshBuilder mesh, TrackPath path, int index, float outward)
+        {
+            int i = path.Wrap(index);
+            Vector3 p = path.Points[i] - path.Forward[i] * outward * 2f;
+            Quaternion rot = Quaternion.LookRotation(path.Forward[i]);
+            Color red = new Color(0.85f, 0.12f, 0.10f), white = new Color(0.92f, 0.92f, 0.90f);
+            const int panels = 6;
+            float width = ServiceHalfWidth * 2f / panels;
+            for (int k = 0; k < panels; k++)
+            {
+                float lateral = -ServiceHalfWidth + width * (k + 0.5f);
+                mesh.AddBox(p + path.Right[i] * lateral + Vector3.up * 0.75f, rot, new Vector3(width, 0.5f, 0.25f), k % 2 == 0 ? red : white);
+            }
+            mesh.AddBox(p - path.Right[i] * (ServiceHalfWidth - 0.2f) + Vector3.up * 0.45f, rot, new Vector3(0.2f, 1.0f, 0.2f), white);
+            mesh.AddBox(p + path.Right[i] * (ServiceHalfWidth - 0.2f) + Vector3.up * 0.45f, rot, new Vector3(0.2f, 1.0f, 0.2f), white);
         }
 
         // ------------------------------------------------------------------ tunnels
@@ -518,36 +544,46 @@ namespace GTR.EditorTools.Tracks
             var lamps = new MeshBuilder();
             var portals = new MeshBuilder();
             var earth = new MeshBuilder();
-            var profile = new[]
-            {
-                new Vector2(TunnelHalfWidth, -0.2f), new Vector2(TunnelHalfWidth, TunnelHeight - 0.6f),
-                new Vector2(TunnelHalfWidth - 1.2f, TunnelHeight), new Vector2(-TunnelHalfWidth + 1.2f, TunnelHeight),
-                new Vector2(-TunnelHalfWidth, TunnelHeight - 0.6f), new Vector2(-TunnelHalfWidth, -0.2f),
-            };
+            float w = TunnelHalfWidth, h = TunnelHeight;
+            Color lowerWall = new Color(0.55f, 0.55f, 0.56f);
+            Color upperWall = new Color(0.86f, 0.85f, 0.82f);
+            Color ceiling = new Color(0.50f, 0.50f, 0.52f);
+            Color walkway = new Color(0.72f, 0.72f, 0.70f);
             Color lampColor = new Color(1f, 0.85f, 0.55f);
             Color earthColor = ctx.Spec.Colors.GrassMeadow;
 
             foreach (var t in main.Tunnels)
             {
-                int count = t.y - t.x;
-                shell.AddProfile(path, t.x, count, profile, 6f, Color.white);
+                // The concrete tube runs a little past the hillside at each end, so the
+                // terrain's slope into the hill stays behind the portal walls.
+                int first = t.x - PortalExtension;
+                int count = t.y - t.x + PortalExtension * 2;
+                // Faces point into the tunnel: right wall bottom-to-top, over the roof, left wall top-to-bottom.
+                shell.AddStrip(path, first, count, new Vector2(w, -0.2f), new Vector2(w, 1.4f), 6f, lowerWall);
+                shell.AddStrip(path, first, count, new Vector2(w, 1.4f), new Vector2(w, h - 0.6f), 6f, upperWall);
+                shell.AddStrip(path, first, count, new Vector2(w, h - 0.6f), new Vector2(w - 1.2f, h), 6f, upperWall * 0.9f);
+                shell.AddStrip(path, first, count, new Vector2(w - 1.2f, h), new Vector2(-w + 1.2f, h), 6f, ceiling);
+                shell.AddStrip(path, first, count, new Vector2(-w + 1.2f, h), new Vector2(-w, h - 0.6f), 6f, upperWall * 0.9f);
+                shell.AddStrip(path, first, count, new Vector2(-w, h - 0.6f), new Vector2(-w, 1.4f), 6f, upperWall);
+                shell.AddStrip(path, first, count, new Vector2(-w, 1.4f), new Vector2(-w, -0.2f), 6f, lowerWall);
                 // Raised walkways along both walls.
-                shell.AddStrip(path, t.x, count, new Vector2(RoadHalfWidth, 0.18f), new Vector2(TunnelHalfWidth, 0.18f), 6f, new Color(0.8f, 0.8f, 0.8f));
-                shell.AddStrip(path, t.x, count, new Vector2(-TunnelHalfWidth, 0.18f), new Vector2(-RoadHalfWidth, 0.18f), 6f, new Color(0.8f, 0.8f, 0.8f));
+                shell.AddStrip(path, first, count, new Vector2(RoadHalfWidth, 0.18f), new Vector2(w, 0.18f), 6f, walkway);
+                shell.AddStrip(path, first, count, new Vector2(-w, 0.18f), new Vector2(-RoadHalfWidth, 0.18f), 6f, walkway);
 
-                for (int i = t.x + 1; i < t.y; i += 3)
+                for (int i = first + 1; i < first + count; i += 3)
                 {
-                    int w = path.Wrap(i);
-                    lamps.AddBox(path.Points[w] + Vector3.up * (TunnelHeight - 0.08f), Quaternion.LookRotation(path.Forward[w]),
+                    int k = path.Wrap(i);
+                    lamps.AddBox(path.Points[k] + Vector3.up * (h - 0.08f), Quaternion.LookRotation(path.Forward[k]),
                         new Vector3(0.8f, 0.12f, 2.2f), lampColor);
                 }
 
-                // Portals: ground is cut away around each end; aprons and a wall fill the gap.
-                int entry = path.Wrap(t.x), exit = path.Wrap(t.y);
-                earth.AddStrip(path, t.x - PortalSamples, PortalSamples, new Vector2(-PortalWidth, -0.45f), new Vector2(PortalWidth, -0.45f), 12f, earthColor);
-                earth.AddStrip(path, t.x, PortalSamples, new Vector2(-PortalWidth, TunnelCover - 0.12f), new Vector2(PortalWidth, TunnelCover - 0.12f), 12f, earthColor);
-                earth.AddStrip(path, t.y - PortalSamples, PortalSamples, new Vector2(-PortalWidth, TunnelCover - 0.12f), new Vector2(PortalWidth, TunnelCover - 0.12f), 12f, earthColor);
-                earth.AddStrip(path, t.y, PortalSamples, new Vector2(-PortalWidth, -0.45f), new Vector2(PortalWidth, -0.45f), 12f, earthColor);
+                // Ground is cut away around the point where it switches to hill height; an apron
+                // fills the gap in front of each portal wall and a cap fills it on top of the hill.
+                int entry = path.Wrap(first), exit = path.Wrap(t.y + PortalExtension);
+                earth.AddStrip(path, first - PortalSamples, PortalSamples, new Vector2(-PortalWidth, -0.45f), new Vector2(PortalWidth, -0.45f), 12f, earthColor);
+                earth.AddStrip(path, first, PortalSamples + PortalExtension, new Vector2(-PortalWidth, TunnelCover - 0.12f), new Vector2(PortalWidth, TunnelCover - 0.12f), 12f, earthColor);
+                earth.AddStrip(path, t.y - PortalSamples, PortalSamples + PortalExtension, new Vector2(-PortalWidth, TunnelCover - 0.12f), new Vector2(PortalWidth, TunnelCover - 0.12f), 12f, earthColor);
+                earth.AddStrip(path, t.y + PortalExtension, PortalSamples, new Vector2(-PortalWidth, -0.45f), new Vector2(PortalWidth, -0.45f), 12f, earthColor);
                 AddPortal(portals, path.Points[entry], path.Right[entry], -path.Forward[entry]);
                 AddPortal(portals, path.Points[exit], path.Right[exit], path.Forward[exit]);
             }
@@ -613,7 +649,7 @@ namespace GTR.EditorTools.Tracks
                     if (hit.Distance < (hit.Main ? 17f : 9f) || hit.Distance > 280f) continue;
                     if (hit.Main && hit.PortalDistance < 40f && hit.Distance < 45f) continue;
                     if (hit.Distance < 40f && roll > chance * 0.45f) continue;
-                    if (NearBuilding(ctx, px, pz)) continue;
+                    if (NearBuilding(ctx, px, pz) || NearViewPoint(ctx, px, pz)) continue;
 
                     var tr = new System.Random(variant * 31 + 7);
                     float size = 0.75f + (float)tr.NextDouble() * 0.6f;
@@ -644,6 +680,14 @@ namespace GTR.EditorTools.Tracks
             }
             if (!chunk.IsEmpty)
                 AddMeshObject(ctx, group, $"Trees {chunkIndex:00}", chunk.ToMesh($"Trees{chunkIndex:00}"), ctx.Mat.Props, false);
+        }
+
+        private static bool NearViewPoint(Context ctx, float x, float z)
+        {
+            foreach (var v in ctx.ViewPoints)
+                if ((new Vector2(x - v.x, z - v.z)).sqrMagnitude < 14f * 14f) return true;
+            Vector3 start = ctx.Main.Path.Points[0];
+            return (new Vector2(x - start.x, z - start.z)).sqrMagnitude < 26f * 26f;
         }
 
         private static bool NearBuilding(Context ctx, float x, float z)
@@ -779,7 +823,7 @@ namespace GTR.EditorTools.Tracks
             float next = 120f;
             for (int i = 0; i < path.Count; i++)
             {
-                if (path.Distance[i] < next || ctx.Main.InTunnel[i] || ctx.Main.PortalDistance[i] < 40f) continue;
+                if (path.Distance[i] < next || ctx.Main.Covered[i] || ctx.Main.PortalDistance[i] < 40f) continue;
                 // Outside of the bend, where marshals can see the corner.
                 float side = path.Curvature[i] >= 0f ? -1f : 1f;
                 Vector3 pos = path.Points[i] + path.Right[i] * side * (BarrierOffset + 4f);
@@ -803,6 +847,7 @@ namespace GTR.EditorTools.Tracks
 
             void View(string name, Vector3 position, Vector3 target)
             {
+                ctx.ViewPoints.Add(position);
                 var t = new GameObject(name).transform;
                 t.SetParent(group, false);
                 t.position = position;
@@ -817,16 +862,21 @@ namespace GTR.EditorTools.Tracks
                 var t = ctx.Main.Tunnels[0];
                 int before = path.Wrap(t.x - 14);
                 View("Tunnel Approach", path.Points[before] + Vector3.up * 1.6f + path.Right[before] * 2f, path.Points[path.Wrap(t.x)] + Vector3.up * 3f);
-                int inside = path.Wrap((t.x + t.y) / 2);
-                View("Tunnel Inside", path.Points[inside] + Vector3.up * 1.4f, path.Points[path.Wrap((t.x + t.y) / 2 + 6)] + Vector3.up * 1.4f);
+                int middle = path.Wrap((t.x + t.y) / 2);
+                View("Tunnel Inside", path.Points[middle] + Vector3.up * 1.4f, path.Points[path.Wrap((t.x + t.y) / 2 + 6)] + Vector3.up * 1.4f);
             }
 
             int tight = 0;
             for (int i = 0; i < path.Count; i++)
-                if (Mathf.Abs(path.Curvature[i]) > Mathf.Abs(path.Curvature[tight]) && !ctx.Main.InTunnel[i]) tight = i;
-            float outside = path.Curvature[tight] >= 0f ? -1f : 1f;
+                if (Mathf.Abs(path.Curvature[i]) > Mathf.Abs(path.Curvature[tight]) && !ctx.Main.Covered[i]) tight = i;
+            // Look across the corner from the inside, raised, unless a building is in the way there.
+            float inside = path.Curvature[tight] >= 0f ? 1f : -1f;
             Vector3 apex = path.Points[tight];
-            View("Tightest Corner", apex + path.Right[tight] * outside * 32f - path.Forward[tight] * 25f + Vector3.up * 9f, apex + Vector3.up);
+            Vector3 cornerCam = apex + path.Right[tight] * inside * 26f - path.Forward[tight] * 30f;
+            if (NearBuilding(ctx, cornerCam.x, cornerCam.z))
+                cornerCam = apex - path.Right[tight] * inside * 30f - path.Forward[tight] * 30f;
+            cornerCam.y = GroundHeight(ctx, cornerCam.x, cornerCam.z, out _) + 14f;
+            View("Tightest Corner", cornerCam, apex + Vector3.up);
 
             int mid = path.Count / 2;
             View("Mid Lap", path.Points[mid] + Vector3.up * 1.5f, path.Points[path.Wrap(mid + 12)] + Vector3.up * 1.2f);
@@ -910,14 +960,6 @@ namespace GTR.EditorTools.Tracks
             if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
-        private static void AddSceneToBuild(string path)
-        {
-            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (scenes.Exists(s => s.path == path)) return;
-            scenes.Add(new EditorBuildSettingsScene(path, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
-        }
-
         // ------------------------------------------------------------------ textures
 
         private static Color CircuitAsphaltPixel(int x, int y, System.Random r)
@@ -965,7 +1007,6 @@ namespace GTR.EditorTools.Tracks
         {
             float n = 0.75f + (float)r.NextDouble() * 0.08f;
             if (y % 16 == 0) n -= 0.15f;                 // panel joints
-            if (x < 6) n *= 0.55f;                       // grimy lower band
             return new Color(n, n, n * 0.97f);
         }
 
