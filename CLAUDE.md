@@ -14,4 +14,9 @@
 - Car models are generated in Blender by `Tools/Blender/cars` (data in `carlib/roster.py`) and exported as
   FBX to `Assets/_Project/Art/Cars`; see `docs/CARS.md`. Change the generator and rebuild rather than
   hand-editing the FBX or `.blend` files.
+- Cars drive through `GTR.Vehicles.VehicleController` from a `CarSpec`; driving data lives in
+  `Scripts/Editor/Cars/CarRoster.cs` and is written to assets by GTR > Cars > Build Car Catalog. Check
+  changes with `DrivingTests` (see `docs/DRIVING.md`).
+- Track scenes get their car, camera and `RaceSession` from `TestSceneBuilder.CreatePlayerRig`. The menu,
+  track list and build scene order come from GTR > Build Main Menu (`MainMenuBuilder`).
 - Phases are in `docs/ROADMAP.md`.
