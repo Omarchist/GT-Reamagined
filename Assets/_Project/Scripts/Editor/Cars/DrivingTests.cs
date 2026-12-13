@@ -66,7 +66,8 @@ namespace GTR.EditorTools.Cars
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             CarCatalog catalog = CarCatalogBuilder.Build();
 
-            var ground = new GameObject("Test Ground");
+            // Not "Ground": Surface treats that name as grass.
+            var ground = new GameObject("Test Tarmac");
             var box = ground.AddComponent<BoxCollider>();
             box.size = new Vector3(60000f, 1f, 60000f);
             box.center = new Vector3(0f, -0.5f, 0f);

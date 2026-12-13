@@ -49,7 +49,7 @@ namespace GTR.Vehicles
             public Collider GroundCollider;
             public float BrakeRequest;      // N·m before ABS
             public float PeakForce;         // N, what the tyre can give right now
-            public float LateralUse;        // 0..1, share of grip used sideways
+            public float CombinedSlip;      // 1 = at peak grip
             public float EscBrake;          // N·m from stability control
             public Vector3 Force;           // last tyre force, world
         }
@@ -536,17 +536,18 @@ namespace GTR.Vehicles
                     {
                         TyreForces(wheel, vLong[i], vLat[i], out fx, out fy, out stiffness);
 
-                        float longitudinalRoom = Mathf.Sqrt(Mathf.Max(0.1f, 1f - wheel.LateralUse * wheel.LateralUse));
-                        float transmittable = 0.95f * wheel.PeakForce * longitudinalRoom * spec.wheelRadius;
+                        // Ease off smoothly as the tyre passes its peak (combined slip 1).
+                        float release = Mathf.Clamp01((1.15f - wheel.CombinedSlip) / 0.25f);
                         bool handbraked = handbrake > 0f && !wheel.Front;
-                        if (assists.abs && !handbraked && brakeTorque > transmittable && Mathf.Abs(vLong[i]) > 1f)
+                        if (assists.abs && !handbraked && brakeTorque > 1f && wheel.SlipRatio < 0f && Mathf.Abs(vLong[i]) > 1f && release < 1f)
                         {
-                            brakeTorque = transmittable;
+                            brakeTorque *= release;
                             absActive = true;
                         }
-                        if (assists.tractionControl && drive * Mathf.Sign(totalRatio) > transmittable)
+                        bool driving = drive * Mathf.Sign(totalRatio) > 0f && wheel.SlipRatio * Mathf.Sign(totalRatio) > 0f;
+                        if (assists.tractionControl && driving && release < 1f)
                         {
-                            drive = transmittable * Mathf.Sign(totalRatio);
+                            drive *= release;
                             tcsActive = true;
                         }
                         brakeTorque += CarSpec.RollingResistance * wheel.Load * spec.wheelRadius;
@@ -598,11 +599,11 @@ namespace GTR.Vehicles
             float loadFactor = Mathf.Clamp(1.1f - 0.1f * wheel.Load / Mathf.Max(staticLoad, 1f), 0.75f, 1.1f);
             float peak = spec.tyreGrip * wheel.SurfaceGrip * loadFactor * wheel.Load;
             wheel.PeakForce = peak;
-            wheel.LateralUse = Mathf.Clamp01(Mathf.Abs(slipAngle) / PeakSlipAngle);
 
             float sx = slipRatio / PeakSlipRatio;
             float sy = slipAngle / PeakSlipAngle;
             float s = Mathf.Sqrt(sx * sx + sy * sy);
+            wheel.CombinedSlip = s;
             if (s < 1e-5f)
             {
                 fx = fy = 0f;
