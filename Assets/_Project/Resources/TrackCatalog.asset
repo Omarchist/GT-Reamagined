@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c65e82ca0d21db194813eafd0e8e0fc5, type: 3}
+  m_Name: TrackCatalog
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Race.TrackCatalog
+  tracks:
+  - displayName: Copperleaf Hills Original
+    sceneName: CopperleafHills_Original
+    lengthKm: 2.3514638
+  - displayName: Copperleaf Hills GP
+    sceneName: CopperleafHills_GP
+    lengthKm: 2.6049938
+  - displayName: Copperleaf Hills East
+    sceneName: CopperleafHills_East
+    lengthKm: 1.5093832
+  - displayName: Copperleaf Hills West
+    sceneName: CopperleafHills_West
+    lengthKm: 1.8507805
+  - displayName: Test Oval
+    sceneName: TestTrack
+    lengthKm: 0.5711975

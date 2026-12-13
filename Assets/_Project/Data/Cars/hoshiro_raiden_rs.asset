@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: hoshiro_raiden_rs
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: hoshiro_raiden_rs
+  manufacturer: Hoshiro
+  modelName: Raiden RS
+  year: 1996
+  carClass: Sports sedan
+  layout: 3
+  description: Rally-bred turbo sedan. Four-wheel drive puts all of it down, wet or dry.
+  model: {fileID: 919132149155446097, guid: 981aaf60c3a44d5fb86d3d5b8f6656dc, type: 3}
+  massKg: 1260
+  frontWeight: 0.59
+  centreOfMassHeight: 0.48
+  peakPowerPS: 330
+  peakPowerRpm: 6500
+  peakTorqueRpm: 4000
+  torqueRise: 1.35
+  idleRpm: 850
+  redlineRpm: 7600
+  engineInertia: 0.12
+  gearRatios:
+  - 3.17
+  - 1.94
+  - 1.4
+  - 1.06
+  - 0.83
+  - 0.7
+  reverseRatio: 3.3
+  finalDrive: 4.6012306
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.42
+  lsdLock: 0.45
+  topSpeedKmh: 250
+  dragArea: 0.9285549
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 1.08
+  wheelRadius: 0.31
+  brakeStrengthG: 1.35
+  brakeBiasFront: 0.66
+  suspensionFrequency: 1.9
+  dampingRatio: 0.42
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.6
+  antiRollRear: 0.4
+  maxSteerAngle: 34
+  steerHalfSpeedKmh: 110

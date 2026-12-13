@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1376e4aafa85409aaae26f4c7b8718cc, type: 3}
+  m_Name: CarCatalog
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarCatalog
+  cars:
+  - {fileID: 11400000, guid: 82eef99abc1d588ec8f9b12bb5d9b6b1, type: 2}
+  - {fileID: 11400000, guid: 74bfaa8cd4106709dad018a084aea04a, type: 2}
+  - {fileID: 11400000, guid: 1ed6c74cc80834c2fbe23bb5f7d0bdcb, type: 2}
+  - {fileID: 11400000, guid: bbb4a4204b3ca4ac5b90ebc392663434, type: 2}
+  - {fileID: 11400000, guid: 92023ac74ca97547b80507fd7bfcabe1, type: 2}
+  - {fileID: 11400000, guid: 104ce502748bf7105a47933b6a578f69, type: 2}
+  - {fileID: 11400000, guid: 841cd4694f551cb689b078b0ab065711, type: 2}
+  - {fileID: 11400000, guid: 3993022320cee0a1c894d1a7f1d63bb1, type: 2}
+  - {fileID: 11400000, guid: 31a9d45c643da1111914b018c47fabf0, type: 2}
+  - {fileID: 11400000, guid: 46b4747d8be6970ddafe57f142e3fac4, type: 2}
