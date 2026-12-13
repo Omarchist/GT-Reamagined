@@ -154,7 +154,7 @@ namespace GTR.EditorTools.Cars
                     result.Brake100 = Vector3.Distance(brakeStart, car.transform.position);
                 }
 
-                // --- Steady circle at about 80 km/h with half lock
+                // --- Steady circle at about 80 km/h with 60% steering (near the grip limit)
                 car.Teleport(start, Quaternion.identity);
                 if (DriveTo(car, input, 80f, 40f, result))
                 {
@@ -162,8 +162,8 @@ namespace GTR.EditorTools.Cars
                     int samples = 0;
                     for (float ct = 0f; ct < 8f; ct += Dt)
                     {
-                        float throttle = Mathf.Clamp01(0.3f + (80f - car.SpeedKmh) * 0.05f);
-                        input.Set(throttle, 0f, 0.5f);
+                        float throttle = Mathf.Clamp(0.2f + (80f - car.SpeedKmh) * 0.03f, 0f, 0.6f);
+                        input.Set(throttle, 0f, 0.6f);
                         Step(car, result);
                         if (ct > 4f)
                         {
@@ -186,7 +186,7 @@ namespace GTR.EditorTools.Cars
                     float maxSlip = 0f;
                     for (float lt = 0f; lt < 5f; lt += Dt)
                     {
-                        float steer = lt < 0.5f ? 0.45f : lt < 1.0f ? -0.45f : 0f;
+                        float steer = lt < 0.7f ? 0.5f : lt < 1.4f ? -0.5f : 0f;
                         input.Set(0.4f, 0f, steer);
                         Step(car, result);
                         maxSlip = Mathf.Max(maxSlip, BodySlip(car));

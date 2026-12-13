@@ -48,7 +48,8 @@ namespace GTR.Vehicles
             public Vector3 ContactPoint, ContactNormal;
             public Collider GroundCollider;
             public float BrakeRequest;      // N·m before ABS
-            public float AbsFactor = 1f;
+            public float PeakForce;         // N, what the tyre can give right now
+            public float LateralUse;        // 0..1, share of grip used sideways
             public float EscBrake;          // N·m from stability control
             public Vector3 Force;           // last tyre force, world
         }
@@ -68,7 +69,6 @@ namespace GTR.Vehicles
         private float _shiftTimer;
         private int _pendingShift;
         private float _reverseHoldTimer;
-        private float _tcsFactor = 1f;
         private float _throttle, _brake, _steer;
 
         // ------------------------------------------------------------ public state
@@ -233,8 +233,12 @@ namespace GTR.Vehicles
                 (throttle, brake) = (brake, throttle);
             }
 
-            float speed = Mathf.Abs(Vector3.Dot(_body.linearVelocity, transform.forward)) * 3.6f;
-            float steerLock = spec.maxSteerAngle / (1f + speed / Mathf.Max(spec.steerHalfSpeedKmh, 1f));
+            // Speed-sensitive lock: at speed, full input asks for about the angle that makes the
+            // front tyres' peak grip (the turn the grip allows plus the tyres' peak slip angle),
+            // so full lock on a keyboard grips instead of scrubbing or snapping into a spin.
+            float speed = Mathf.Abs(Vector3.Dot(_body.linearVelocity, transform.forward));
+            float gripTurn = Mathf.Atan(_wheelbase * spec.tyreGrip * 9.81f / Mathf.Max(speed * speed, 0.01f)) * Mathf.Rad2Deg;
+            float steerLock = Mathf.Min(spec.maxSteerAngle, gripTurn + PeakSlipAngle * Mathf.Rad2Deg * 0.85f);
             _steer = steer * steerLock;
             _throttle = throttle;
             _brake = brake;
@@ -386,9 +390,7 @@ namespace GTR.Vehicles
 
             float wheelRpm = Mathf.Abs(DrivenWheelOmega()) * Mathf.Abs(TotalRatio(_gear)) * 30f / Mathf.PI;
             float upshiftRpm = Mathf.Min(spec.redlineRpm * 0.97f, Mathf.Max(spec.peakPowerRpm * 1.08f, spec.peakPowerRpm + 300f));
-            bool wheelspin = TcsActive || AnyDrivenWheelSpinning();
-
-            if (_gear < spec.GearCount && wheelRpm > upshiftRpm && !wheelspin)
+            if (_gear < spec.GearCount && wheelRpm > upshiftRpm)
             {
                 ShiftTo(_gear + 1);
             }
@@ -399,13 +401,6 @@ namespace GTR.Vehicles
                 float downshiftRpm = _throttle > 0.6f ? spec.peakTorqueRpm * 0.85f : spec.idleRpm * 2.2f;
                 if (wheelRpm < downshiftRpm && rpmAfterDownshift < upshiftRpm * 0.9f) ShiftTo(_gear - 1);
             }
-        }
-
-        private bool AnyDrivenWheelSpinning()
-        {
-            foreach (Wheel wheel in _wheels)
-                if (wheel.Driven && wheel.Grounded && wheel.SlipRatio > PeakSlipRatio * 2f) return true;
-            return false;
         }
 
         // ------------------------------------------------------------ stability control
@@ -458,7 +453,7 @@ namespace GTR.Vehicles
             float clutchRpm = spec.idleRpm * 1.4f;
             float launchRpm = Mathf.Lerp(spec.idleRpm * 1.5f, Mathf.Max(spec.peakTorqueRpm * 0.75f, spec.idleRpm * 2f), _throttle);
             bool clutchSlipping = inGear && wheelRpm < clutchRpm;
-            float throttle = _throttle * _tcsFactor;
+            float throttle = _throttle;
 
             if (inGear && !clutchSlipping)
             {
@@ -494,23 +489,10 @@ namespace GTR.Vehicles
                 if (!wheel.Front) wheel.BrakeRequest += handbrake * maxBrakeTorqueTotal * 0.5f;
             }
 
-            // --- Assist decisions use last step's slip
-            AbsActive = false;
-            bool spinning = false;
-            foreach (Wheel wheel in _wheels)
-            {
-                bool locking = wheel.Grounded && wheel.BrakeRequest > 1f && wheel.SlipRatio < -PeakSlipRatio * 1.3f;
-                bool absOnWheel = assists.abs && locking && !(handbrake > 0f && !wheel.Front);
-                wheel.AbsFactor = absOnWheel ? 0.3f : Mathf.MoveTowards(wheel.AbsFactor, 1f, 0.25f);
-                AbsActive |= absOnWheel;
-                if (wheel.Driven && wheel.Grounded && Mathf.Abs(wheel.SlipRatio) > PeakSlipRatio * 1.4f && _throttle > 0.05f)
-                    spinning = true;
-            }
-            if (assists.tractionControl && spinning && _gear != 0)
-                _tcsFactor = Mathf.MoveTowards(_tcsFactor, 0.15f, 6f * dt);
-            else
-                _tcsFactor = Mathf.MoveTowards(_tcsFactor, 1f, 3f * dt);
-            TcsActive = assists.tractionControl && _tcsFactor < 0.95f;
+            // --- ABS and traction control cap each wheel's torque just under what its tyre can
+            //     transmit (less whatever it's already using to corner), so the wheel stays on the
+            //     grippy side of the slip curve instead of locking or spinning up.
+            bool absActive = false, tcsActive = false;
 
             // --- Per-wheel ground frames (body velocity is held during the substeps)
             Vector3 up = transform.up;
@@ -547,12 +529,26 @@ namespace GTR.Vehicles
                     Wheel wheel = _wheels[i];
                     float inertia = WheelInertia + (wheel.Driven ? reflectedInertia * wheel.DriveShare : 0f);
                     float drive = wheel.Driven ? axleTorque * wheel.DriveShare : 0f;
-                    float brakeTorque = wheel.BrakeRequest * wheel.AbsFactor;
+                    float brakeTorque = wheel.BrakeRequest;
 
                     float fx = 0f, fy = 0f, stiffness = 0f;
                     if (wheel.Grounded)
                     {
                         TyreForces(wheel, vLong[i], vLat[i], out fx, out fy, out stiffness);
+
+                        float longitudinalRoom = Mathf.Sqrt(Mathf.Max(0.1f, 1f - wheel.LateralUse * wheel.LateralUse));
+                        float transmittable = 0.95f * wheel.PeakForce * longitudinalRoom * spec.wheelRadius;
+                        bool handbraked = handbrake > 0f && !wheel.Front;
+                        if (assists.abs && !handbraked && brakeTorque > transmittable && Mathf.Abs(vLong[i]) > 1f)
+                        {
+                            brakeTorque = transmittable;
+                            absActive = true;
+                        }
+                        if (assists.tractionControl && drive * Mathf.Sign(totalRatio) > transmittable)
+                        {
+                            drive = transmittable * Mathf.Sign(totalRatio);
+                            tcsActive = true;
+                        }
                         brakeTorque += CarSpec.RollingResistance * wheel.Load * spec.wheelRadius;
                     }
 
@@ -584,6 +580,8 @@ namespace GTR.Vehicles
                 _body.AddForceAtPosition(force, wheel.ContactPoint + up * RollCentreHeight);
             }
 
+            AbsActive = absActive && _brake > 0.05f;
+            TcsActive = tcsActive && _throttle > 0.05f;
             HoldAtStandstill(dt);
         }
 
@@ -599,6 +597,8 @@ namespace GTR.Vehicles
             float staticLoad = wheel.Front ? _staticLoadFront : _staticLoadRear;
             float loadFactor = Mathf.Clamp(1.1f - 0.1f * wheel.Load / Mathf.Max(staticLoad, 1f), 0.75f, 1.1f);
             float peak = spec.tyreGrip * wheel.SurfaceGrip * loadFactor * wheel.Load;
+            wheel.PeakForce = peak;
+            wheel.LateralUse = Mathf.Clamp01(Mathf.Abs(slipAngle) / PeakSlipAngle);
 
             float sx = slipRatio / PeakSlipRatio;
             float sy = slipAngle / PeakSlipAngle;
@@ -699,7 +699,6 @@ namespace GTR.Vehicles
             _gear = 1;
             _shiftTimer = 0f;
             _engineRpm = spec.idleRpm;
-            _tcsFactor = 1f;
         }
     }
 }

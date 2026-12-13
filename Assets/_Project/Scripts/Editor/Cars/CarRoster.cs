@@ -16,7 +16,7 @@ namespace GTR.EditorTools.Cars
             public int Year;
             public DriveLayout Layout;
             public float Mass, FrontWeight, ComHeight = 0.46f;
-            public float PowerPS, PowerRpm, TorqueRpm, TorqueRise = 1.15f, Idle = 850f, Redline;
+            public float PowerPS, PowerRpm, TorqueRpm, TorqueRise = 1.15f, Idle = 850f, Redline, EngineInertia = 0.12f;
             public float[] Gears;
             public float Reverse = 3.3f, ShiftTime = 0.22f;
             public float AwdFront = 0.4f, Lsd = 0.3f;
@@ -57,7 +57,7 @@ namespace GTR.EditorTools.Cars
                 Class = "GT race car", Layout = DriveLayout.FR,
                 Description = "Stripped, winged and on slicks. The fastest thing in the paddock through a corner.",
                 Mass = 1150f, FrontWeight = 0.52f, ComHeight = 0.40f,
-                PowerPS = 500f, PowerRpm = 7200f, TorqueRpm = 5200f, TorqueRise = 1.2f, Idle = 1200f, Redline = 8200f,
+                PowerPS = 500f, PowerRpm = 7200f, TorqueRpm = 5200f, TorqueRise = 1.2f, Idle = 1200f, Redline = 8200f, EngineInertia = 0.08f,
                 Gears = new[] { 2.80f, 2.05f, 1.62f, 1.33f, 1.12f, 0.96f }, ShiftTime = 0.12f,
                 Lsd = 0.6f, TopSpeed = 290f, Downforce = 1.4f, AeroFront = 0.42f,
                 Grip = 1.38f, BrakeG = 1.8f, BrakeBias = 0.62f,
@@ -161,6 +161,7 @@ namespace GTR.EditorTools.Cars
             spec.torqueRise = e.TorqueRise;
             spec.idleRpm = e.Idle;
             spec.redlineRpm = e.Redline;
+            spec.engineInertia = e.EngineInertia;
 
             spec.gearRatios = (float[])e.Gears.Clone();
             spec.reverseRatio = e.Reverse;

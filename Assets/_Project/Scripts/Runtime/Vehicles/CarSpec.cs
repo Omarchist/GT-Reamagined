@@ -47,7 +47,7 @@ namespace GTR.Vehicles
         public float idleRpm = 900f;
         public float redlineRpm = 7500f;
         [Tooltip("Rotating inertia of engine and flywheel, kg·m².")]
-        public float engineInertia = 0.18f;
+        public float engineInertia = 0.12f;
 
         [Header("Gearbox")]
         public float[] gearRatios = { 3.4f, 2.1f, 1.45f, 1.1f, 0.88f };
