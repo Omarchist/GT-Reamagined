@@ -1,6 +1,8 @@
 // Late-90s console look for URP:
 //  - vertices snap to a low-resolution grid (the "wobble")
-//  - affine (non perspective-correct) texture mapping (the "warp")
+//  - affine (non perspective-correct) texture mapping (the "warp") on everything further than
+//    a few car lengths away; nearer the camera textures stay perspective-correct, so the big
+//    ground and road polygons there don't smear into stretched bands
 //  - per-vertex lighting from the main light + ambient
 //  - linear distance fog
 Shader "GTR/Retro Lit"
@@ -33,6 +35,23 @@ Shader "GTR/Retro Lit"
 
         // Set globally by RetroCamera: xy = virtual screen resolution used for snapping.
         float4 _GTR_SnapResolution;
+
+        // Set globally by RetroCamera: distance from the camera, in metres, where the affine
+        // warp starts. 0 (not set, e.g. editor previews) uses the default below.
+        float _GTR_AffineStart;
+        #define GTR_DEFAULT_AFFINE_START 15.0
+
+        // Texture coordinates are interpolated as (uv * h, h) and divided per pixel. With the
+        // GPU's perspective-correct interpolation that gives:
+        //   h = 1         -> perspective-correct UVs (vertices near the camera)
+        //   h = w / start -> affine UVs, the 90s warp (vertices beyond 'start')
+        // A triangle reaching from the near plane into the distance is weighted towards its
+        // near vertices, so it no longer smears, while small distant triangles keep the warp.
+        float AffineDepthWeight(float clipW)
+        {
+            float start = _GTR_AffineStart > 0 ? _GTR_AffineStart : GTR_DEFAULT_AFFINE_START;
+            return max(1.0, clipW / start);
+        }
 
         float4 SnapClipPosition(float4 positionCS)
         {
@@ -74,7 +93,7 @@ Shader "GTR/Retro Lit"
             struct Varyings
             {
                 float4 positionCS               : SV_POSITION;
-                noperspective float2 uvAffine   : TEXCOORD0;
+                float3 uvAffine                 : TEXCOORD0; // uv * h, h (see AffineDepthWeight)
                 float2 uvPerspective            : TEXCOORD1;
                 half3 lighting                  : TEXCOORD2;
                 half fogFactor                  : TEXCOORD3;
@@ -90,7 +109,8 @@ Shader "GTR/Retro Lit"
                 o.positionCS = SnapClipPosition(pos.positionCS);
 
                 float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                o.uvAffine = uv;
+                float h = AffineDepthWeight(pos.positionCS.w);
+                o.uvAffine = float3(uv * h, h);
                 o.uvPerspective = uv;
 
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -106,7 +126,8 @@ Shader "GTR/Retro Lit"
 
             half4 frag(Varyings i) : SV_Target
             {
-                float2 uv = lerp(i.uvPerspective, i.uvAffine, _AffineStrength);
+                float2 uvAffine = i.uvAffine.xy / i.uvAffine.z;
+                float2 uv = lerp(i.uvPerspective, uvAffine, _AffineStrength);
                 half4 col = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor * i.color;
                 col.rgb *= i.lighting;
                 col.rgb = MixFog(col.rgb, i.fogFactor);

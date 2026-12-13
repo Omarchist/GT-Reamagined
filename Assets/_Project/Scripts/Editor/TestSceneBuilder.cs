@@ -15,7 +15,7 @@ namespace GTR.EditorTools
 {
     /// <summary>
     /// Builds the Phase 1 test scene from code: a flat field, an oval test track,
-    /// some trackside blocks, a placeholder car and the retro camera.
+    /// some trackside blocks, the player's car and the retro camera.
     /// Menu: GTR > Build Test Scene.
     /// </summary>
     public static class TestSceneBuilder
@@ -25,6 +25,15 @@ namespace GTR.EditorTools
         internal const string GeneratedDir = Root + "/Generated";
         internal const string RetroLitShader = "GTR/Retro Lit";
         internal const string RetroScreenShader = "GTR/Retro Screen";
+
+        /// <summary>
+        /// The car the player drives in the test scene and on generated tracks: one of the models in
+        /// Assets/_Project/Art/Cars (see docs/CARS.md). Falls back to the box placeholder if it's missing.
+        /// </summary>
+        internal const string PlayerCarId = "hoshiro_raiden_rs";
+
+        internal static string PlayerCarModelPath =>
+            $"{Cars.CarModelPostprocessor.CarsFolder}{PlayerCarId}/{PlayerCarId}.fbx";
 
         private static readonly Color SkyColor = new Color(0.55f, 0.70f, 0.90f);
 
@@ -143,13 +152,14 @@ namespace GTR.EditorTools
         // ------------------------------------------------------------------ car
 
         /// <summary>
-        /// Places the placeholder car with the retro chase camera and debug HUD.
-        /// Shared by the test scene and the track builders.
+        /// Places the player's car (see <see cref="PlayerCarId"/>) with the retro chase camera and debug HUD.
+        /// Shared by the test scene and the track builders. The materials are only used by the box
+        /// placeholder, when the car model can't be found.
         /// </summary>
         internal static GameObject CreatePlayerRig(Vector3 position, Quaternion rotation, Shader screenShader,
             Color skyColor, float farClip, Material paint, Material glass, Material tyre)
         {
-            GameObject car = BuildPlaceholderCar(paint, glass, tyre);
+            GameObject car = BuildPlayerCar(paint, glass, tyre);
             car.transform.SetPositionAndRotation(position, rotation);
             Vector3 forward = rotation * Vector3.forward;
 
@@ -184,7 +194,7 @@ namespace GTR.EditorTools
         }
 
 
-        private static GameObject BuildPlaceholderCar(Material paint, Material glass, Material tyre)
+        private static GameObject BuildPlayerCar(Material paint, Material glass, Material tyre)
         {
             var car = new GameObject("Test Car");
 
@@ -196,33 +206,77 @@ namespace GTR.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
             var collider = car.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, 0.55f, 0f);
-            collider.size = new Vector3(1.8f, 0.8f, 4.3f);
-            var slippy = new PhysicsMaterial("Car Body")
+            collider.sharedMaterial = CarBodyPhysicsMaterial();
+
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerCarModelPath);
+            if (model != null)
             {
-                dynamicFriction = 0f,
-                staticFriction = 0f,
-                frictionCombine = PhysicsMaterialCombine.Minimum,
-                bounciness = 0.1f
-            };
-            string physicsPath = GeneratedDir + "/CarBody.physicMaterial";
-            AssetDatabase.DeleteAsset(physicsPath);
-            AssetDatabase.CreateAsset(slippy, physicsPath);
-            collider.sharedMaterial = slippy;
+                // The model's origin is on the ground under the car's centre, facing +Z.
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, car.transform);
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
 
-            AddBox(car.transform, "Body", new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 0.5f, 4.3f), paint);
-            AddBox(car.transform, "Cabin", new Vector3(0f, 1.0f, -0.3f), new Vector3(1.5f, 0.45f, 2.0f), glass);
-            AddBox(car.transform, "Spoiler", new Vector3(0f, 1.0f, -2.0f), new Vector3(1.7f, 0.08f, 0.35f), paint);
+                var visual = car.AddComponent<CarVisual>();
+                visual.FindWheels();
 
-            float x = 0.82f, zFront = 1.35f, zRear = -1.35f;
-            AddWheel(car.transform, "Wheel FL", new Vector3(-x, 0.33f, zFront), tyre);
-            AddWheel(car.transform, "Wheel FR", new Vector3(x, 0.33f, zFront), tyre);
-            AddWheel(car.transform, "Wheel RL", new Vector3(-x, 0.33f, zRear), tyre);
-            AddWheel(car.transform, "Wheel RR", new Vector3(x, 0.33f, zRear), tyre);
+                // A slippery box from the tyres' contact patch to the roof, as wide as the body
+                // (measured from the wheels, so the mirrors don't count). The car is still at the
+                // origin here, so world bounds are local bounds.
+                Bounds bounds = RendererBounds(instance);
+                float width = bounds.size.x * 0.9f;
+                if (visual.WheelFL != null && visual.WheelRL != null)
+                    width = 2f * Mathf.Max(Mathf.Abs(visual.WheelFL.position.x), Mathf.Abs(visual.WheelRL.position.x)) + 0.25f;
+                collider.center = new Vector3(0f, bounds.max.y * 0.5f, bounds.center.z);
+                collider.size = new Vector3(width, bounds.max.y, bounds.size.z);
+            }
+            else
+            {
+                Debug.LogWarning($"GTR: car model {PlayerCarModelPath} not found, so the test car is the box placeholder.");
+                collider.center = new Vector3(0f, 0.55f, 0f);
+                collider.size = new Vector3(1.8f, 0.8f, 4.3f);
+
+                AddBox(car.transform, "Body", new Vector3(0f, 0.55f, 0f), new Vector3(1.8f, 0.5f, 4.3f), paint);
+                AddBox(car.transform, "Cabin", new Vector3(0f, 1.0f, -0.3f), new Vector3(1.5f, 0.45f, 2.0f), glass);
+                AddBox(car.transform, "Spoiler", new Vector3(0f, 1.0f, -2.0f), new Vector3(1.7f, 0.08f, 0.35f), paint);
+
+                float x = 0.82f, zFront = 1.35f, zRear = -1.35f;
+                AddWheel(car.transform, "Wheel FL", new Vector3(-x, 0.33f, zFront), tyre);
+                AddWheel(car.transform, "Wheel FR", new Vector3(x, 0.33f, zFront), tyre);
+                AddWheel(car.transform, "Wheel RL", new Vector3(-x, 0.33f, zRear), tyre);
+                AddWheel(car.transform, "Wheel RR", new Vector3(x, 0.33f, zRear), tyre);
+            }
 
             car.AddComponent<PlayerDriverInput>();
             car.AddComponent<TestCarController>();
             return car;
+        }
+
+        // Zero-friction body so the arcade controller alone decides how the car slides. Reused if it
+        // exists, so rebuilding a scene doesn't give it a new GUID.
+        private static PhysicsMaterial CarBodyPhysicsMaterial()
+        {
+            string path = GeneratedDir + "/CarBody.physicMaterial";
+            var material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (material == null)
+            {
+                material = new PhysicsMaterial("Car Body");
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.dynamicFriction = 0f;
+            material.staticFriction = 0f;
+            material.frictionCombine = PhysicsMaterialCombine.Minimum;
+            material.bounciness = 0.1f;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Bounds RendererBounds(GameObject root)
+        {
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return new Bounds(root.transform.position + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 4.3f));
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
         }
 
         private static void AddBox(Transform parent, string name, Vector3 position, Vector3 size, Material material)
