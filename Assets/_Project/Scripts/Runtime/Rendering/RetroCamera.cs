@@ -1,0 +1,163 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GTR.Rendering
+{
+    /// <summary>
+    /// Renders this camera into a small render texture (e.g. 240 lines tall) and shows it
+    /// full-screen with point filtering, colour depth reduction and dithering.
+    /// Also publishes the virtual resolution so the Retro Lit shader can snap vertices to it.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    [DisallowMultipleComponent]
+    public class RetroCamera : MonoBehaviour
+    {
+        private static readonly int SnapResolutionId = Shader.PropertyToID("_GTR_SnapResolution");
+        private static readonly int ColorLevelsId = Shader.PropertyToID("_ColorLevels");
+        private static readonly int DitherStrengthId = Shader.PropertyToID("_DitherStrength");
+
+        [Header("Resolution")]
+        [Tooltip("Vertical resolution of the game image. 240 is classic; 480 is the 'hi-res' mode.")]
+        [Range(120, 720)] [SerializeField] private int verticalResolution = 240;
+
+        [Tooltip("Vertex snap grid. 0 uses the render resolution; lower values wobble more.")]
+        [SerializeField] private Vector2Int snapResolutionOverride = Vector2Int.zero;
+
+        [Header("Colour")]
+        [Tooltip("32 levels per channel = 15-bit colour.")]
+        [Range(2, 256)] [SerializeField] private int colorLevels = 32;
+        [Range(0f, 1f)] [SerializeField] private float ditherStrength = 1f;
+
+        [Header("Setup")]
+        [SerializeField] private Shader screenShader;
+
+        private Camera _camera;
+        private RenderTexture _target;
+        private GameObject _output;
+        private RawImage _image;
+        private Material _screenMaterial;
+        private Camera _screenCamera;
+        private Vector2Int _lastScreenSize;
+
+        public int VerticalResolution
+        {
+            get => verticalResolution;
+            set { verticalResolution = Mathf.Clamp(value, 120, 720); Rebuild(); }
+        }
+
+        private void OnEnable()
+        {
+            _camera = GetComponent<Camera>();
+            CreateOutput();
+            Rebuild();
+        }
+
+        private void OnDisable()
+        {
+            if (_camera != null) _camera.targetTexture = null;
+            ReleaseTarget();
+            if (_output != null) Destroy(_output);
+            if (_screenMaterial != null) Destroy(_screenMaterial);
+            Shader.SetGlobalVector(SnapResolutionId, Vector4.zero);
+        }
+
+        private void LateUpdate()
+        {
+            var screen = new Vector2Int(Screen.width, Screen.height);
+            if (screen != _lastScreenSize) Rebuild();
+
+            if (_screenMaterial != null)
+            {
+                _screenMaterial.SetFloat(ColorLevelsId, colorLevels);
+                _screenMaterial.SetFloat(DitherStrengthId, ditherStrength);
+            }
+        }
+
+        private void OnValidate()
+        {
+            if (isActiveAndEnabled && Application.isPlaying) Rebuild();
+        }
+
+        private void Rebuild()
+        {
+            if (_camera == null) return;
+
+            _lastScreenSize = new Vector2Int(Screen.width, Screen.height);
+            float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 4f / 3f;
+            int height = verticalResolution;
+            int width = Mathf.Max(1, Mathf.RoundToInt(height * aspect));
+
+            if (_target == null || _target.width != width || _target.height != height)
+            {
+                _camera.targetTexture = null;
+                ReleaseTarget();
+                _target = new RenderTexture(width, height, 24)
+                {
+                    name = "GTR Retro Target",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                    useMipMap = false,
+                    antiAliasing = 1
+                };
+                _target.Create();
+                _camera.targetTexture = _target;
+                if (_image != null) _image.texture = _target;
+            }
+
+            Vector2 snap = snapResolutionOverride.x > 0 && snapResolutionOverride.y > 0
+                ? (Vector2)snapResolutionOverride
+                : new Vector2(width, height);
+            Shader.SetGlobalVector(SnapResolutionId, new Vector4(snap.x, snap.y, 0f, 0f));
+        }
+
+        private void CreateOutput()
+        {
+            if (_output != null) return;
+
+            _output = new GameObject("Retro Output");
+            _output.transform.SetParent(transform, false);
+
+            // A camera that draws nothing but clears the real screen, so Unity always has
+            // something rendering to the display; the overlay canvas then covers it.
+            _screenCamera = _output.AddComponent<Camera>();
+            _screenCamera.cullingMask = 0;
+            _screenCamera.clearFlags = CameraClearFlags.SolidColor;
+            _screenCamera.backgroundColor = Color.black;
+            _screenCamera.depth = _camera.depth - 1;
+
+            var canvas = _output.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = -1000; // HUD canvases draw on top
+
+            var imageObject = new GameObject("Game Image", typeof(RectTransform));
+            imageObject.transform.SetParent(_output.transform, false);
+            var rect = (RectTransform)imageObject.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            _image = imageObject.AddComponent<RawImage>();
+            _image.raycastTarget = false;
+
+            if (screenShader == null) screenShader = Shader.Find("GTR/Retro Screen");
+            if (screenShader != null)
+            {
+                _screenMaterial = new Material(screenShader) { name = "GTR Retro Screen (runtime)" };
+                _image.material = _screenMaterial;
+            }
+            else
+            {
+                Debug.LogWarning("RetroCamera: 'GTR/Retro Screen' shader not found, showing the image without dithering.");
+            }
+        }
+
+        private void ReleaseTarget()
+        {
+            if (_target == null) return;
+            _target.Release();
+            Destroy(_target);
+            _target = null;
+        }
+    }
+}
