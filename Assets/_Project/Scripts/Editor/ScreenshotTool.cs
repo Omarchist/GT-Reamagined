@@ -57,8 +57,12 @@ namespace GTR.EditorTools
                 240, true, Path.Combine(dir, "03_car_model_retro.png"));
             Shot(cam, t.TransformPoint(new Vector3(3.8f, 1.3f, 3.2f)), carCentre,
                 720, false, Path.Combine(dir, "04_car_model_clean.png"));
-            Shot(cam, new Vector3(-160f, 110f, -230f), new Vector3(0f, 0f, 0f),
+            // Fog is tuned for driving distances, so lift it for the aerial view.
+            bool fog = RenderSettings.fog;
+            RenderSettings.fog = false;
+            Shot(cam, new Vector3(-110f, 75f, -150f), new Vector3(0f, 0f, -10f),
                 240, true, Path.Combine(dir, "05_track_overview.png"));
+            RenderSettings.fog = fog;
 
             Debug.Log($"GTR: screenshots written to {dir}");
             return dir;
