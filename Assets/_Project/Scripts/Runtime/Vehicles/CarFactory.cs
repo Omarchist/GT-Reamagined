@@ -14,6 +14,7 @@ namespace GTR.Vehicles
         public const string PlayerCarName = "Player Car";
         public const string BodyMaterialResource = "CarBody";
         public const string ShadowMaterialResource = "BlobShadow";
+        public const string GhostMaterialResource = "CarGhost";
         private const float GroundClearance = 0.2f;
 
         /// <param name="instantiate">How to create the model (the editor keeps prefab links). Defaults to Object.Instantiate.</param>

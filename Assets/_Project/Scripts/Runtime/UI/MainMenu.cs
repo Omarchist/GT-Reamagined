@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GTR.AI;
 using GTR.Race;
 using GTR.Rendering;
 using GTR.Vehicles;
@@ -9,12 +10,13 @@ using UnityEngine.UI;
 namespace GTR.UI
 {
     /// <summary>
-    /// Title screen, car select (all roster cars on a turntable), track select and options.
+    /// Title screen, Sandbox mode select (Quick Race, Time Trial, Free Run), car select (all roster
+    /// cars on a turntable), track select, race setup and options.
     /// The scene is built by GTR > Build Main Menu; the UI itself is built here in code.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
-        private enum MenuPage { Title, Cars, Tracks, Options }
+        private enum MenuPage { Title, Modes, Cars, Tracks, RaceSetup, Options }
 
         [SerializeField] private Camera menuCamera;
         [SerializeField] private RetroCamera retroCamera;
@@ -29,8 +31,10 @@ namespace GTR.UI
         private MenuPage _screen;
         private Canvas _canvas;
 
-        private RectTransform _titlePage, _carPage, _trackPage, _optionsPage;
-        private MenuList _titleMenu, _trackMenu, _optionsMenu;
+        private RectTransform _titlePage, _modePage, _carPage, _trackPage, _setupPage, _optionsPage;
+        private MenuList _titleMenu, _modeMenu, _trackMenu, _setupMenu, _optionsMenu;
+        private Text _trackHeading, _setupTrack;
+        private TrackCatalog.Entry _pendingTrack;
 
         private int _carIndex;
         private GameObject _carModel;
@@ -50,8 +54,10 @@ namespace GTR.UI
 
             _canvas = RetroUI.CreateCanvas(menuCamera, "Menu", 10);
             BuildTitle();
+            BuildModes();
             BuildCars();
             BuildTracks();
+            BuildRaceSetup();
             BuildOptions();
             Show(MenuPage.Title);
         }
@@ -76,12 +82,49 @@ namespace GTR.UI
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _titleMenu = new MenuList(list, menuCamera, 12, 17f)
-                .AddAction("Free Run", () => Show(MenuPage.Cars))
+                .AddAction("Sandbox", () => Show(MenuPage.Modes))
                 .AddAction("Career", null, () => false)
                 .AddAction("Options", () => Show(MenuPage.Options))
                 .AddAction("Quit", Quit);
 
-            Footer(_titlePage, "Career and more modes arrive in later updates");
+            Footer(_titlePage, "Career arrives in a later update");
+        }
+
+        private void BuildModes()
+        {
+            _modePage = Page("Modes");
+            RetroUI.Label(RetroUI.Box(_modePage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
+                "SANDBOX", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Label(RetroUI.Box(_modePage, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
+                "every car and track, no strings attached", 9, RetroUI.Dim, TextAnchor.UpperLeft);
+
+            RectTransform panel = RetroUI.Box(_modePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 96f));
+            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
+            _modeMenu = new MenuList(list, menuCamera, 12, 17f)
+                .AddAction("Quick Race", () => PickMode(RaceMode.QuickRace))
+                .AddAction("Time Trial", () => PickMode(RaceMode.TimeTrial))
+                .AddAction("Free Run", () => PickMode(RaceMode.FreeRun))
+                .AddAction("Back", () => Show(MenuPage.Title));
+            _modeMenu.Selected = (int)GameSession.Mode == 0 ? 2 : (int)GameSession.Mode == 1 ? 0 : 1;
+
+            Footer(_modePage, "Quick Race: AI opponents     Time Trial: chase your ghost     Free Run: just drive");
+        }
+
+        private void PickMode(RaceMode mode)
+        {
+            GameSession.Mode = mode;
+            Show(MenuPage.Cars);
+        }
+
+        private static string ModeName(RaceMode mode)
+        {
+            switch (mode)
+            {
+                case RaceMode.QuickRace: return "QUICK RACE";
+                case RaceMode.TimeTrial: return "TIME TRIAL";
+                default: return "FREE RUN";
+            }
         }
 
         private void BuildCars()
@@ -131,7 +174,7 @@ namespace GTR.UI
         private void BuildTracks()
         {
             _trackPage = Page("Tracks");
-            RetroUI.Label(RetroUI.Box(_trackPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
+            _trackHeading = RetroUI.Label(RetroUI.Box(_trackPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(300f, 16f)),
                 "SELECT TRACK", 14, RetroUI.Accent, TextAnchor.UpperLeft);
 
             List<TrackCatalog.Entry> available = new List<TrackCatalog.Entry>();
@@ -148,7 +191,7 @@ namespace GTR.UI
             {
                 TrackCatalog.Entry e = entry;
                 string label = e.lengthKm > 0f ? $"{e.displayName}  ({e.lengthKm:0.00} km)" : e.displayName;
-                _trackMenu.AddAction(label, () => StartDrive(e));
+                _trackMenu.AddAction(label, () => PickTrack(e));
             }
             if (available.Count == 0) _trackMenu.AddAction("No tracks built yet", null, () => false);
             _trackMenu.AddAction("Back", () => Show(MenuPage.Cars));
@@ -157,7 +200,72 @@ namespace GTR.UI
             int index = available.FindIndex(t => t.sceneName == selected);
             _trackMenu.Selected = Mathf.Max(0, index);
 
-            Footer(_trackPage, "ENTER  drive     ESC  back");
+            Footer(_trackPage, "ENTER  choose     ESC  back");
+        }
+
+        private void PickTrack(TrackCatalog.Entry track)
+        {
+            if (GameSession.Mode == RaceMode.QuickRace)
+            {
+                _pendingTrack = track;
+                Show(MenuPage.RaceSetup);
+            }
+            else StartDrive(track);
+        }
+
+        private void BuildRaceSetup()
+        {
+            _setupPage = Page("Race Setup");
+            RetroUI.Label(RetroUI.Box(_setupPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
+                "QUICK RACE", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            _setupTrack = RetroUI.Label(RetroUI.Box(_setupPage, "Track", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
+                string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
+
+            RectTransform panel = RetroUI.Box(_setupPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 126f));
+            RetroUI.Panel(panel, SolidPanel);
+            RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
+            _setupMenu = new MenuList(list, menuCamera, 11, 15f)
+                .AddOption("Opponents", () => GameSession.Opponents.ToString(),
+                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents))
+                .AddOption("Laps", () => GameSession.Laps.ToString(),
+                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps))
+                .AddOption("AI difficulty", () => AISkill.Label(GameSession.Difficulty),
+                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3))
+                .AddOption("Opponent cars", () => FieldName(GameSession.Field),
+                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2))
+                .AddOption("Start from", () => GridName(GameSession.Grid),
+                    d => GameSession.Grid = (GridStart)Wrap((int)GameSession.Grid + d, 0, 2))
+                .AddAction("Start race", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
+                .AddAction("Back", () => Show(MenuPage.Tracks));
+
+            Footer(_setupPage, "< >  change     ENTER  start     ESC  back");
+        }
+
+        private static int Wrap(int value, int min, int max)
+        {
+            if (value > max) return min;
+            if (value < min) return max;
+            return value;
+        }
+
+        private static string FieldName(FieldChoice field)
+        {
+            switch (field)
+            {
+                case FieldChoice.Mixed: return "Any";
+                case FieldChoice.OneMake: return "Same as mine";
+                default: return "Similar pace";
+            }
+        }
+
+        private static string GridName(GridStart grid)
+        {
+            switch (grid)
+            {
+                case GridStart.Pole: return "Pole";
+                case GridStart.Random: return "Random";
+                default: return "Back of grid";
+            }
         }
 
         private void BuildOptions()
@@ -200,8 +308,14 @@ namespace GTR.UI
             if (carIndex >= 0) ShowCar(carIndex);
             switch (page)
             {
+                case "modes": Show(MenuPage.Modes); break;
                 case "cars": Show(MenuPage.Cars); break;
                 case "tracks": Show(MenuPage.Tracks); break;
+                case "race":
+                    GameSession.Mode = RaceMode.QuickRace;
+                    if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0) _pendingTrack = _tracks.Tracks[0];
+                    Show(MenuPage.RaceSetup);
+                    break;
                 case "options": Show(MenuPage.Options); break;
                 default: Show(MenuPage.Title); break;
             }
@@ -216,16 +330,23 @@ namespace GTR.UI
         {
             _screen = screen;
             _titlePage.gameObject.SetActive(screen == MenuPage.Title);
+            _modePage.gameObject.SetActive(screen == MenuPage.Modes);
             _carPage.gameObject.SetActive(screen == MenuPage.Cars);
             _trackPage.gameObject.SetActive(screen == MenuPage.Tracks);
+            _setupPage.gameObject.SetActive(screen == MenuPage.RaceSetup);
             _optionsPage.gameObject.SetActive(screen == MenuPage.Options);
 
+            _trackHeading.text = $"SELECT TRACK  ·  {ModeName(GameSession.Mode)}";
+            if (_pendingTrack != null) _setupTrack.text = _pendingTrack.displayName;
+
             // The car stays on the turntable behind every page except options.
-            if (screen == MenuPage.Cars || screen == MenuPage.Tracks || screen == MenuPage.Title) ShowCar(_carIndex);
+            if (screen != MenuPage.Options) ShowCar(_carIndex);
             if (_carModel != null) _carModel.SetActive(screen != MenuPage.Options);
 
             _titleMenu.Refresh();
+            _modeMenu.Refresh();
             _trackMenu.Refresh();
+            _setupMenu.Refresh();
             _optionsMenu.Refresh();
         }
 
@@ -237,6 +358,14 @@ namespace GTR.UI
             {
                 case MenuPage.Title:
                     _titleMenu.Tick();
+                    break;
+                case MenuPage.Modes:
+                    _modeMenu.Tick();
+                    if (MenuInput.Back) Show(MenuPage.Title);
+                    break;
+                case MenuPage.RaceSetup:
+                    _setupMenu.Tick();
+                    if (MenuInput.Back) Show(MenuPage.Tracks);
                     break;
                 case MenuPage.Cars:
                     TickCars();
@@ -257,7 +386,7 @@ namespace GTR.UI
             int count = _cars != null ? _cars.Cars.Count : 0;
             if (count == 0)
             {
-                if (MenuInput.Back) Show(MenuPage.Title);
+                if (MenuInput.Back) Show(MenuPage.Modes);
                 return;
             }
 
@@ -274,7 +403,7 @@ namespace GTR.UI
 
             if (step != 0) ShowCar((_carIndex + step + count) % count);
             if (MenuInput.Confirm) ChooseCar();
-            else if (MenuInput.Back) Show(MenuPage.Title);
+            else if (MenuInput.Back) Show(MenuPage.Modes);
         }
 
         private void ChooseCar()

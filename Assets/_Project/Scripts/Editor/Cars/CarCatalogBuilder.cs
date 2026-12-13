@@ -17,6 +17,7 @@ namespace GTR.EditorTools.Cars
         private const string CatalogPath = ResourcesDir + "/" + CarCatalog.ResourcePath + ".asset";
         private const string BodyMaterialPath = ResourcesDir + "/" + CarFactory.BodyMaterialResource + ".physicMaterial";
         private const string ShadowMaterialPath = ResourcesDir + "/" + CarFactory.ShadowMaterialResource + ".mat";
+        private const string GhostMaterialPath = ResourcesDir + "/" + CarFactory.GhostMaterialResource + ".mat";
 
         [MenuItem("GTR/Cars/Build Car Catalog", priority = 0)]
         public static void BuildMenu()
@@ -110,6 +111,20 @@ namespace GTR.EditorTools.Cars
             {
                 shadow.shader = shader;
                 EditorUtility.SetDirty(shadow);
+            }
+
+            // Time Trial ghost car (see GhostRunner).
+            var ghost = AssetDatabase.LoadAssetAtPath<Material>(GhostMaterialPath);
+            Shader ghostShader = Shader.Find("GTR/Ghost");
+            if (ghost == null && ghostShader != null)
+            {
+                ghost = new Material(ghostShader) { name = CarFactory.GhostMaterialResource };
+                AssetDatabase.CreateAsset(ghost, GhostMaterialPath);
+            }
+            else if (ghost != null && ghostShader != null && ghost.shader != ghostShader)
+            {
+                ghost.shader = ghostShader;
+                EditorUtility.SetDirty(ghost);
             }
         }
 
