@@ -1,8 +1,37 @@
+using GTR.AI;
 using GTR.Vehicles;
 using UnityEngine;
 
 namespace GTR.Race
 {
+    public enum RaceMode
+    {
+        /// <summary>Drive alone with lap timing.</summary>
+        FreeRun,
+        /// <summary>A race against AI cars from a standing start.</summary>
+        QuickRace,
+        /// <summary>Drive alone against the ghost of your best lap.</summary>
+        TimeTrial
+    }
+
+    /// <summary>Which cars the AI drives in a quick race.</summary>
+    public enum FieldChoice
+    {
+        /// <summary>The cars closest in performance to the player's.</summary>
+        Similar,
+        /// <summary>Any cars from the roster.</summary>
+        Mixed,
+        /// <summary>Everyone in the player's car.</summary>
+        OneMake
+    }
+
+    public enum GridStart
+    {
+        Back,
+        Random,
+        Pole
+    }
+
     /// <summary>What the player picked in the menus, carried into the track scene.</summary>
     public static class GameSession
     {
@@ -12,7 +41,57 @@ namespace GTR.Race
 
         public const string MainMenuScene = "MainMenu";
 
+        private const string OpponentsKey = "GTR.Race.Opponents";
+        private const string LapsKey = "GTR.Race.Laps";
+        private const string DifficultyKey = "GTR.Race.Difficulty";
+        private const string FieldKey = "GTR.Race.Field";
+        private const string GridKey = "GTR.Race.Grid";
+        private const string GhostKey = "GTR.TimeTrial.Ghost";
+
+        public const int MaxOpponents = 7;
+        public const int MaxLaps = 20;
+
         private static DrivingAssists _assists;
+
+        /// <summary>The mode picked in Sandbox. Track scenes played straight from the editor run Free Run.</summary>
+        public static RaceMode Mode { get; set; } = RaceMode.FreeRun;
+
+        public static int Opponents
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(OpponentsKey, 5), 1, MaxOpponents);
+            set { PlayerPrefs.SetInt(OpponentsKey, Mathf.Clamp(value, 1, MaxOpponents)); PlayerPrefs.Save(); }
+        }
+
+        public static int Laps
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(LapsKey, 3), 1, MaxLaps);
+            set { PlayerPrefs.SetInt(LapsKey, Mathf.Clamp(value, 1, MaxLaps)); PlayerPrefs.Save(); }
+        }
+
+        public static AIDifficulty Difficulty
+        {
+            get => (AIDifficulty)Mathf.Clamp(PlayerPrefs.GetInt(DifficultyKey, (int)AIDifficulty.Medium), 0, 3);
+            set { PlayerPrefs.SetInt(DifficultyKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        public static FieldChoice Field
+        {
+            get => (FieldChoice)Mathf.Clamp(PlayerPrefs.GetInt(FieldKey, 0), 0, 2);
+            set { PlayerPrefs.SetInt(FieldKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        public static GridStart Grid
+        {
+            get => (GridStart)Mathf.Clamp(PlayerPrefs.GetInt(GridKey, 0), 0, 2);
+            set { PlayerPrefs.SetInt(GridKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Show the best-lap ghost in Time Trial.</summary>
+        public static bool ShowGhost
+        {
+            get => PlayerPrefs.GetInt(GhostKey, 1) != 0;
+            set { PlayerPrefs.SetInt(GhostKey, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
 
         /// <summary>True once the main menu has run, so track scenes know a choice was made.</summary>
         public static bool FromMenu { get; set; }

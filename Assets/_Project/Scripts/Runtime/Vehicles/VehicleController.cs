@@ -88,6 +88,10 @@ namespace GTR.Vehicles
         public float Throttle => _throttle;
         public float BrakeInput => _brake;
         public IDriverInput Input => _input;
+        /// <summary>Distance between the axles, in metres.</summary>
+        public float Wheelbase => _wheelbase;
+        /// <summary>Keeps the car on its brakes with no power, e.g. on the grid before the start.</summary>
+        public bool Held { get; set; }
 
         /// <summary>Gear as shown on the HUD: R, N, 1, 2…</summary>
         public string GearLabel => _gear < 0 ? "R" : _gear == 0 ? "N" : _gear.ToString();
@@ -136,6 +140,18 @@ namespace GTR.Vehicles
         }
 
         public void SetInput(IDriverInput input) => _input = input;
+
+        /// <summary>
+        /// Front wheel angle, in degrees, that full steering input gives at a speed (m/s).
+        /// Speed-sensitive lock: at speed, full input asks for about the angle that makes the
+        /// front tyres' peak grip (the turn the grip allows plus the tyres' peak slip angle),
+        /// so full lock on a keyboard grips instead of scrubbing or snapping into a spin.
+        /// </summary>
+        public float SteerLockAt(float speed)
+        {
+            float gripTurn = Mathf.Atan(_wheelbase * spec.tyreGrip * 9.81f / Mathf.Max(speed * speed, 0.01f)) * Mathf.Rad2Deg;
+            return Mathf.Min(spec.maxSteerAngle, gripTurn + PeakSlipAngle * Mathf.Rad2Deg * 0.85f);
+        }
 
         private void SetupWheels()
         {
@@ -233,13 +249,15 @@ namespace GTR.Vehicles
                 (throttle, brake) = (brake, throttle);
             }
 
-            // Speed-sensitive lock: at speed, full input asks for about the angle that makes the
-            // front tyres' peak grip (the turn the grip allows plus the tyres' peak slip angle),
-            // so full lock on a keyboard grips instead of scrubbing or snapping into a spin.
+            // Held on the grid: brakes on, no power.
+            if (Held)
+            {
+                throttle = 0f;
+                brake = 1f;
+            }
+
             float speed = Mathf.Abs(Vector3.Dot(_body.linearVelocity, transform.forward));
-            float gripTurn = Mathf.Atan(_wheelbase * spec.tyreGrip * 9.81f / Mathf.Max(speed * speed, 0.01f)) * Mathf.Rad2Deg;
-            float steerLock = Mathf.Min(spec.maxSteerAngle, gripTurn + PeakSlipAngle * Mathf.Rad2Deg * 0.85f);
-            _steer = steer * steerLock;
+            _steer = steer * SteerLockAt(speed);
             _throttle = throttle;
             _brake = brake;
         }
@@ -367,6 +385,14 @@ namespace GTR.Vehicles
                 return;
             }
             _pendingShift = 0;
+
+            // On the grid: stay in first rather than treating the held brake as a request to reverse.
+            if (Held)
+            {
+                _reverseHoldTimer = 0f;
+                if (_gear != 1 && _shiftTimer <= 0f) ShiftTo(1);
+                return;
+            }
 
             // Reverse and back.
             bool stopped = Mathf.Abs(forwardSpeed) < 0.8f;

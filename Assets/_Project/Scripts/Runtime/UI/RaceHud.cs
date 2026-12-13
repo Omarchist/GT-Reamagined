@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace GTR.UI
 {
     /// <summary>
-    /// In-race display: speed, gear, rev bar, lap times and assist lights. Built in code and
-    /// drawn through the retro camera so it shares the game's pixels.
+    /// In-race display: speed, gear, rev bar, lap times and assist lights, plus position, laps
+    /// and race time in a quick race. Built in code and drawn through the retro camera so it
+    /// shares the game's pixels.
     /// </summary>
     public class RaceHud : MonoBehaviour
     {
@@ -22,6 +23,9 @@ namespace GTR.UI
         private Image[] _rev;
         private float _messageTimer;
         private int _lastLapCount;
+
+        private RaceDirector _race;
+        private Text _position, _positionOf, _raceTime, _mode;
 
         public Canvas Canvas => _canvas;
 
@@ -97,6 +101,35 @@ namespace GTR.UI
             return RetroUI.Label(rect, string.Empty, size, color, TextAnchor.MiddleLeft);
         }
 
+        /// <summary>Adds the position board for a quick race.</summary>
+        public void SetRace(RaceDirector race)
+        {
+            _race = race;
+            RectTransform board = RetroUI.Box(_canvas.transform, "Position", new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(96f, 40f));
+            board.pivot = new Vector2(0.5f, 1f);
+            board.anchoredPosition = new Vector2(0f, -8f);
+            RetroUI.Panel(board, RetroUI.PanelColor);
+            _position = RetroUI.Label(RetroUI.Rect(board, "Pos", new Vector2(0f, 0.35f), new Vector2(0.62f, 1f), new Vector2(4f, 0f), Vector2.zero),
+                "1", 24, RetroUI.Accent, TextAnchor.MiddleRight);
+            _positionOf = RetroUI.Label(RetroUI.Rect(board, "Of", new Vector2(0.62f, 0.35f), new Vector2(1f, 1f), new Vector2(2f, 0f), new Vector2(-4f, -6f)),
+                "/ 1", 10, RetroUI.Ink, TextAnchor.LowerLeft);
+            _raceTime = RetroUI.Label(RetroUI.Rect(board, "Time", Vector2.zero, new Vector2(1f, 0.35f), new Vector2(4f, 1f), new Vector2(-4f, 0f)),
+                string.Empty, 8, RetroUI.Dim, TextAnchor.MiddleCenter);
+        }
+
+        /// <summary>Small label under the car and track names, e.g. "TIME TRIAL".</summary>
+        public void SetMode(string mode)
+        {
+            if (_mode == null)
+            {
+                _mode = RetroUI.Label(RetroUI.Box(_canvas.transform, "Mode", new Vector2(1f, 1f), new Vector2(-8f, -38f), new Vector2(170f, 10f)),
+                    string.Empty, 8, RetroUI.Accent, TextAnchor.UpperRight);
+                _mode.rectTransform.pivot = new Vector2(1f, 1f);
+                _mode.rectTransform.anchoredPosition = new Vector2(-8f, -38f);
+            }
+            _mode.text = mode;
+        }
+
         public void ShowMessage(string text, float seconds = 2.5f)
         {
             if (_message == null) return;
@@ -129,7 +162,27 @@ namespace GTR.UI
             _box.text = aids.automaticGearbox ? "AT" : "MT";
             _box.color = RetroUI.Ink;
 
-            if (_laps != null)
+            if (_race != null && _race.Player != null)
+            {
+                int cars = _race.Entrants.Count;
+                RaceEntrant me = _race.Player;
+                _position.text = me.Position.ToString();
+                _positionOf.text = $"/ {cars}";
+                float time = me.Finished ? me.FinishTime : _race.RaceTime;
+                _raceTime.text = LapTimer.Format(time);
+                int lap = Mathf.Clamp(_laps.LapsCompleted + 1, 1, _race.TotalLaps);
+                _lap.text = me.Finished ? "FINISHED" : _race.LeaderFinished ? $"LAP {lap}/{_race.TotalLaps}  FINAL" : $"LAP {lap}/{_race.TotalLaps}";
+                _time.text = $"TIME {LapTimer.Format(_laps.CurrentLapTime)}";
+                _last.text = $"LAST {LapTimer.Format(_laps.LastLapTime)}";
+                _best.text = $"BEST {LapTimer.Format(me.BestLap)}";
+                if (_laps.LapsCompleted != _lastLapCount)
+                {
+                    _lastLapCount = _laps.LapsCompleted;
+                    if (!me.Finished)
+                        ShowMessage(_laps.LapsCompleted == _race.TotalLaps - 1 ? "FINAL LAP" : $"LAP  {LapTimer.Format(_laps.LastLapTime)}", 2.5f);
+                }
+            }
+            else if (_laps != null)
             {
                 _lap.text = $"LAP {_laps.LapsCompleted + (_laps.LapRunning ? 1 : 0)}";
                 _time.text = $"TIME {LapTimer.Format(_laps.CurrentLapTime)}";

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using GTR.AI;
 using GTR.Race;
 using GTR.UI;
 using UnityEditor;
@@ -12,7 +13,8 @@ namespace GTR.EditorTools
 {
     /// <summary>
     /// Takes screenshots of the running game: the main menu pages, every car in car select,
-    /// and a car on the grid with the race HUD. Enters Play mode, renders the game camera
+    /// a car on the grid with the race HUD, and a one-lap quick race against seven AI cars
+    /// (the player's car on autopilot) through to the results. Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
     ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
@@ -26,6 +28,8 @@ namespace GTR.EditorTools
 
         private static readonly Queue<(float wait, Action action)> Steps = new Queue<(float, Action)>();
         private static double _nextAt;
+        private static Func<bool> _waitUntil;
+        private static double _waitTimeout;
         private static string _dir;
         private static RenderTexture _target;
 
@@ -112,6 +116,51 @@ namespace GTR.EditorTools
                 if (chase != null) chase.Cycle();
             }));
             Steps.Enqueue((0.6f, () => Capture("06_race_bumper_cam")));
+
+            // --- Quick race: back to the menu for the Sandbox pages, then a one-lap race.
+            Steps.Enqueue((0.1f, () => UnityEngine.SceneManagement.SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => Page("modes")));
+            Steps.Enqueue((0.4f, () => Capture("07_menu_sandbox")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                SaveRaceSettings();
+                GameSession.Opponents = 7;
+                GameSession.Laps = 1;
+                GameSession.Difficulty = AIDifficulty.Medium;
+                GameSession.Field = FieldChoice.Similar;
+                GameSession.Grid = GridStart.Back;
+                Page("race");
+            }));
+            Steps.Enqueue((0.4f, () => Capture("08_menu_race_setup")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                TrackCatalog tracks = TrackCatalog.Load();
+                string scene = "TestTrack";
+                if (tracks != null && tracks.Tracks.Count > 0)
+                {
+                    scene = tracks.Tracks[0].sceneName;
+                    foreach (TrackCatalog.Entry t in tracks.Tracks)
+                        if (t.sceneName.EndsWith("_East")) scene = t.sceneName; // shortest lap
+                }
+                GameSession.FromMenu = true;
+                GameSession.Mode = RaceMode.QuickRace;
+                SceneManager.LoadScene(scene);
+            }));
+            Steps.Enqueue((1.2f, () =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                if (session != null) session.Autopilot(AISkill.For(AIDifficulty.Hard));
+                Capture("09_quickrace_grid");
+            }));
+            Steps.Enqueue((6.5f, () => Capture("10_quickrace_start")));
+            Steps.Enqueue((20f, () => Capture("11_quickrace_midrace")));
+            Steps.Enqueue((0.1f, () => WaitUntil(() =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                return session == null || session.Results != null;
+            }, 180f)));
+            Steps.Enqueue((1.0f, () => Capture("12_quickrace_results")));
+            Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
         }
 
@@ -121,9 +170,39 @@ namespace GTR.EditorTools
             if (menu != null) menu.PreviewPage(page, car);
         }
 
+        private static void WaitUntil(Func<bool> condition, float timeout)
+        {
+            _waitUntil = condition;
+            _waitTimeout = EditorApplication.timeSinceStartup + timeout;
+        }
+
+        private static (int, int, int, int, int) _savedRace;
+
+        private static void SaveRaceSettings() =>
+            _savedRace = (GameSession.Opponents, GameSession.Laps, (int)GameSession.Difficulty, (int)GameSession.Field, (int)GameSession.Grid);
+
+        private static void RestoreRaceSettings()
+        {
+            GameSession.Opponents = _savedRace.Item1;
+            GameSession.Laps = _savedRace.Item2;
+            GameSession.Difficulty = (AIDifficulty)_savedRace.Item3;
+            GameSession.Field = (FieldChoice)_savedRace.Item4;
+            GameSession.Grid = (GridStart)_savedRace.Item5;
+        }
+
         private static void Tick()
         {
             if (!EditorApplication.isPlaying) { EditorApplication.update -= Tick; return; }
+            if (_waitUntil != null)
+            {
+                bool met;
+                try { met = _waitUntil(); }
+                catch (Exception e) { Debug.LogException(e); met = true; }
+                if (!met && EditorApplication.timeSinceStartup < _waitTimeout) return;
+                if (!met) Debug.LogWarning("GTR: PlayCapture gave up waiting");
+                _waitUntil = null;
+                _nextAt = EditorApplication.timeSinceStartup + (Steps.Count > 0 ? Steps.Peek().wait : 0f);
+            }
             if (EditorApplication.timeSinceStartup < _nextAt || Steps.Count == 0) return;
 
             var step = Steps.Dequeue();

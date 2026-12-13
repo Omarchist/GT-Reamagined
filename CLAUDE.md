@@ -19,4 +19,7 @@
   changes with `DrivingTests` (see `docs/DRIVING.md`).
 - Track scenes get their car, camera and `RaceSession` from `TestSceneBuilder.CreatePlayerRig`. The menu,
   track list and build scene order come from GTR > Build Main Menu (`MainMenuBuilder`).
+- AI drivers (`GTR.AI.AIDriver`) follow a `RacingLine` worked out from `TrackInfo.Centreline` at runtime;
+  quick races are run by `GTR.Race.RaceDirector`, Time Trial ghosts by `GhostRunner`. Check AI changes with
+  `AITests` (see `docs/RACING.md`).
 - Phases are in `docs/ROADMAP.md`.

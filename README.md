@@ -36,7 +36,11 @@ added once, from the official URP template:
 
 1. Menu **GTR → Build Main Menu**. This builds the cars, the tracks and the menu (it takes a minute).
 2. Open `Assets/_Project/Scenes/MainMenu.unity` and press **Play**.
-3. Choose **Free Run**, pick a car and a track.
+3. Choose **Sandbox**, then a mode, a car and a track:
+   - **Quick Race**: a standing start against up to seven AI cars. Set the laps, AI difficulty
+     (Easy, Medium, Hard, Expert), which cars they drive and where you start on the grid.
+   - **Time Trial**: drive alone against the ghost of your best lap.
+   - **Free Run**: just drive, with lap timing.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -50,7 +54,8 @@ added once, from the official URP template:
 
 With the automatic gearbox, hold brake at a standstill to reverse. Assists (ABS, traction
 control, stability control, gearbox) are in Options and the pause menu. See
-[docs/DRIVING.md](docs/DRIVING.md) for how the cars are simulated and tuned.
+[docs/DRIVING.md](docs/DRIVING.md) for how the cars are simulated and tuned, and
+[docs/RACING.md](docs/RACING.md) for the AI drivers, race rules and ghosts.
 
 ## Tweaking the retro look
 
@@ -73,15 +78,18 @@ Assets/_Project/
   Art/Cars/          car models (FBX) and paint textures, generated in Blender
   Scripts/Runtime/   game code (GTR.Runtime assembly)
     Rendering/       retro camera
-    Input/           driver input (player, later AI and wheel)
+    Input/           driver input (player, later the wheel)
+    AI/              AI drivers and racing lines
+    Race/            race session, race rules, lap timing, ghosts
     Vehicles/        cars
     Cameras/         chase / bumper / hood cameras
-    UI/              HUD
+    UI/              menus, HUD, results
     Tracks/          track info (name, layout, centreline)
   Scripts/Editor/    editor tools (GTR.Editor assembly)
     Tracks/          circuit builder, track definitions, preview capture
-    Cars/            car import settings, showroom preview capture
-  Shaders/           GTR/Retro Lit, GTR/Retro Screen
+    Cars/            car import settings, showroom preview capture, driving tests
+    AI/              AI lap tests
+  Shaders/           GTR/Retro Lit, GTR/Retro Screen, GTR/Ghost
   Scenes/            scenes
   Generated/         assets created by editor tools
 Art/Blender/Cars/    the cars as Blender scenes
