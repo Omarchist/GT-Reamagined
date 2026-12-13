@@ -105,6 +105,12 @@ Each model is a single hierarchy:
   `UpdateWheels(distanceTravelled, steerAngleDegrees)`. Its `WheelRadius` and `Wheelbase`
   come from the model.
 
+The test scene and the generated tracks put the player in the car named by
+`TestSceneBuilder.PlayerCarId` (the Hoshiro Raiden RS): the model sits under a "Test Car" object
+with the Rigidbody, a box collider sized from the model, and the Phase 1 arcade controller, which
+also spins and steers the wheels through `CarVisual`. Change the id and rebuild the scene to drive
+another car. If the model is missing, the old box placeholder is used.
+
 **GTR → Cars → Capture Showroom Previews** renders every car in a plain studio with the retro
 look (320×240, dithered, vertex snapping) and a clean shot, plus a line-up of the roster, to
 `Screenshots/Cars`. Its `report.txt` lists each car's size, triangle count and wheel positions

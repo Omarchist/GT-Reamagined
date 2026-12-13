@@ -24,6 +24,12 @@ namespace GTR.Vehicles
         [SerializeField] private Vector3 centerOfMass = new Vector3(0f, 0.3f, 0f);
         [SerializeField] private float groundCheckDistance = 0.8f;
 
+        [Header("Visuals")]
+        [Tooltip("Spins and steers the model's wheels. Found on this object or its children when empty.")]
+        [SerializeField] private CarVisual visual;
+        [Tooltip("How far the front wheels turn at full steering lock, in degrees (looks only).")]
+        [SerializeField] private float maxSteerAngle = 30f;
+
         private Rigidbody _body;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
@@ -36,6 +42,7 @@ namespace GTR.Vehicles
             _body.centerOfMass = centerOfMass;
             _body.interpolation = RigidbodyInterpolation.Interpolate;
             if (driverInput == null) driverInput = GetComponent<PlayerDriverInput>();
+            if (visual == null) visual = GetComponentInChildren<CarVisual>();
             _spawnPosition = transform.position;
             _spawnRotation = transform.rotation;
         }
@@ -81,6 +88,14 @@ namespace GTR.Vehicles
             Vector3 angular = _body.angularVelocity;
             angular.y = yaw * Mathf.Deg2Rad;
             _body.angularVelocity = angular;
+        }
+
+        private void LateUpdate()
+        {
+            if (visual == null) return;
+            float forwardSpeed = Vector3.Dot(_body.linearVelocity, transform.forward);
+            float steer = driverInput != null ? driverInput.Steer : 0f;
+            visual.UpdateWheels(forwardSpeed * Time.deltaTime, steer * maxSteerAngle);
         }
 
         private bool IsGrounded()
