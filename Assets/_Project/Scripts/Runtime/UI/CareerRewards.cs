@@ -35,7 +35,8 @@ namespace GTR.UI
             bool table = result.Standings != null && result.Standings.Count > 0;
             float width = Width;
             float menuHeight = 8f + 14f * actions.Count;
-            float left = 150f + (table ? result.Lines.Count * 10f : 0f);
+            float left = 150f + (table ? result.Lines.Count * 10f : 0f)
+                         + (result.PoleBonus > 0 ? 11f : 0f) + (result.GridPosition > 0 ? 11f : 0f);
             float right = 52f + (table ? result.Standings.Count * 11f : result.Lines.Count * 10f);
             float height = Mathf.Clamp(Mathf.Max(left, right) + menuHeight, 120f, 232f);
             float bottom = -(height - menuHeight - 2f);
@@ -55,10 +56,20 @@ namespace GTR.UI
             string place = result.Position == 1 ? "YOU WIN!" : $"FINISHED  P{result.Position}  OF {result.Starters}";
             Line(panel, "Place", 10f, y, 230f, 16f, place, 14, result.Position == 1 ? RetroUI.Accent : RetroUI.Ink);
             y -= 18f;
+            if (result.GridPosition > 0)
+            {
+                int gained = result.GridPosition - result.Position;
+                string from = gained > 0 ? $"Started P{result.GridPosition}, up {gained}"
+                    : gained < 0 ? $"Started P{result.GridPosition}, down {-gained}"
+                    : $"Started P{result.GridPosition}";
+                Line(panel, "Grid", 10f, y, 230f, 10f, from, 8, RetroUI.Dim);
+                y -= 11f;
+            }
             if (result.FirstWin) { Line(panel, "First", 10f, y, 230f, 10f, "First win in this event", 8, RetroUI.Green); y -= 11f; }
 
             Row(panel, "Prize", y, "Prize money", CareerProgress.Credits(result.Prize)); y -= 11f;
             Row(panel, "Clean", y, "Clean race bonus", result.Clean ? CareerProgress.Credits(result.CleanBonus) : "reset used"); y -= 11f;
+            if (result.PoleBonus > 0) { Row(panel, "Pole", y, "Pole position bonus", CareerProgress.Credits(result.PoleBonus)); y -= 11f; }
             Row(panel, "Xp", y, "Experience", $"+{result.Xp:#,0} XP"); y -= 15f;
 
             _levelText = Line(panel, "Level", 10f, y, 80f, 10f, string.Empty, 9, RetroUI.Accent);

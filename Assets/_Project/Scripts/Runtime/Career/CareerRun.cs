@@ -16,6 +16,10 @@ namespace GTR.Career
         public bool FirstWin;
         public int Prize;
         public int CleanBonus;
+        /// <summary>Paid for taking pole position in qualifying.</summary>
+        public int PoleBonus;
+        /// <summary>Where the player started (1 = pole).</summary>
+        public int GridPosition;
         public int Xp;
         public int XpBefore;
         public int XpAfter;
@@ -31,12 +35,13 @@ namespace GTR.Career
         public int ChampionshipPosition;
         public CareerEvent NextRound;
 
-        public int Credits => Prize + CleanBonus;
+        public int Credits => Prize + CleanBonus + PoleBonus;
     }
 
     /// <summary>
     /// Carries a career race from the menu into the track scene and its result back: the event,
-    /// the car, and (once the player finishes) the payout, saved straight away.
+    /// the car, the format (race only, or a weekend with qualifying, run by <see cref="RaceWeekend"/>),
+    /// and (once the player finishes the race) the payout, saved straight away.
     /// </summary>
     public static class CareerRun
     {
@@ -45,17 +50,43 @@ namespace GTR.Career
         /// <summary>The event being raced, or null for practice.</summary>
         public static CareerEvent Event { get; private set; }
         public static string CarId { get; private set; }
+        public static WeekendFormat Format { get; private set; }
         public static CareerResult LastResult { get; private set; }
 
-        public static void StartEvent(CareerEvent e, string carId)
+        /// <summary>Starts an event in its usual format.</summary>
+        public static void StartEvent(CareerEvent e, string carId) => StartEvent(e, carId, e.Format);
+
+        public static void StartEvent(CareerEvent e, string carId, WeekendFormat format)
         {
             Active = true;
             Event = e;
             CarId = carId;
+            Format = format;
             LastResult = null;
+            if (format == WeekendFormat.RaceOnly) RaceWeekend.Clear();
+            else RaceWeekend.Begin(PlanFor(e, format));
             GameSession.FromMenu = true;
             GameSession.Mode = RaceMode.Career;
             SceneManager.LoadScene(e.Scene);
+        }
+
+        /// <summary>An event as a race plan: its race and conditions, and the sessions the format adds.</summary>
+        public static RacePlan PlanFor(CareerEvent e, WeekendFormat format)
+        {
+            return new RacePlan
+            {
+                Laps = e.Laps,
+                Opponents = e.Opponents,
+                Difficulty = e.Difficulty,
+                Field = FieldChoice.Similar,
+                Grid = e.Grid,
+                Time = e.Time,
+                Weather = e.Weather,
+                ClockIndex = e.ClockIndex,
+                ChangingWeather = e.ChangingWeather,
+                PracticeMinutes = format == WeekendFormat.FullWeekend ? Mathf.Max(1, e.PracticeMinutes) : 0,
+                QualifyingMinutes = format == WeekendFormat.RaceOnly ? 0 : Mathf.Max(1, e.QualifyingMinutes),
+            };
         }
 
         /// <summary>Time Trial on an unlocked track in the current car (no prizes).</summary>
@@ -65,6 +96,7 @@ namespace GTR.Career
             Event = null;
             CarId = carId;
             LastResult = null;
+            RaceWeekend.Clear();
             GameSession.FromMenu = true;
             GameSession.Mode = RaceMode.TimeTrial;
             SceneManager.LoadScene(scene);
@@ -75,6 +107,8 @@ namespace GTR.Career
             Active = false;
             Event = null;
             CarId = null;
+            Format = WeekendFormat.RaceOnly;
+            RaceWeekend.Clear();
         }
 
         /// <summary>All catalog cars an event's rules let in (the AI field is picked from these).</summary>
@@ -116,17 +150,19 @@ namespace GTR.Career
                 entrants.Add((e.Name, e.Car != null && e.Car.Spec != null ? e.Car.Spec.id : CarId, e.IsPlayer));
                 if (e.IsPlayer) position = i + 1;
             }
-            LastResult = Apply(profile, Event, CarId, position, entrants, resets == 0);
+            int grid = RaceWeekend.PlayerGridPosition();
+            LastResult = Apply(profile, Event, CarId, position, entrants, resets == 0, RaceWeekend.PlayerOnPole);
+            LastResult.GridPosition = grid;
             CareerStore.Save();
             return LastResult;
         }
 
         /// <summary>
         /// The rules of a payout, without a race (the tests call this directly): prize and XP by
-        /// place, the clean-race bonus, records, level-ups, and championship points and prizes.
+        /// place, the clean-race and pole bonuses, records, level-ups, and championship points and prizes.
         /// </summary>
         public static CareerResult Apply(CareerProfile profile, CareerEvent e, string carId, int position,
-            List<(string name, string carId, bool player)> finishingOrder, bool clean)
+            List<(string name, string carId, bool player)> finishingOrder, bool clean, bool pole = false)
         {
             var result = new CareerResult
             {
@@ -145,6 +181,7 @@ namespace GTR.Career
                 result.CleanBonus = Mathf.RoundToInt(result.Prize * CareerProgress.CleanBonus / 50f) * 50;
                 result.Xp += Mathf.RoundToInt(result.Xp * CareerProgress.CleanBonus / 50f) * 50;
             }
+            if (pole) result.PoleBonus = CareerProgress.PoleBonusFor(e);
 
             EventRecord record = profile.Record(e.Id);
             result.FirstWin = position == 1 && record.wins == 0;

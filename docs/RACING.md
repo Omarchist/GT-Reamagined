@@ -10,6 +10,7 @@ mode, see [WEATHER.md](WEATHER.md); the field as well for a quick race).
 | Mode | What it is |
 | --- | --- |
 | Quick Race | Standing start from a two-wide staggered grid against 1–7 AI cars, 1–20 laps |
+| Race Weekend | Practice, qualifying and the race, with the grid set by qualifying (see [WEEKEND.md](WEEKEND.md)) |
 | Time Trial | Alone on track with the ghost of your best clean lap for that car and track |
 | Free Run | Alone on track with lap timing (what you get when pressing Play in a track scene) |
 

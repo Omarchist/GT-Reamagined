@@ -89,12 +89,14 @@ namespace GTR.Career
                 Id = "twilight_300", Name = "Twilight 300", RegionId = "copperleaf", Scene = CopperleafEast, Level = 5,
                 Laps = 5, Opponents = 7, Difficulty = AIDifficulty.Medium, Rules = Max300, Time = TimeOfDay.Dusk, ClockIndex = 3,
                 Prize = 16000, Xp = 1700,
+                Format = WeekendFormat.QualifyingAndRace,
             },
             new CareerEvent
             {
                 Id = "rain_masters", Name = "Rain Masters", RegionId = "copperleaf", Scene = CopperleafWest, Level = 6,
                 Laps = 4, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max350, Weather = WeatherKind.HeavyRain,
                 Prize = 22000, Xp = 2200,
+                Format = WeekendFormat.QualifyingAndRace,
             },
             new CareerEvent
             {
@@ -102,23 +104,27 @@ namespace GTR.Career
                 Laps = 4, Opponents = 7, Difficulty = AIDifficulty.Hard,
                 Rules = new CarRules { Layouts = new[] { DriveLayout.FR, DriveLayout.MR }, RoadCarsOnly = true },
                 Prize = 26000, Xp = 2600,
+                Format = WeekendFormat.QualifyingAndRace,
             },
             new CareerEvent
             {
                 Id = "night_enduro", Name = "Copperleaf Night Enduro", RegionId = "copperleaf", Scene = CopperleafGP, Level = 9,
                 Laps = 8, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max350, Time = TimeOfDay.Night, ClockIndex = 2,
                 ChangingWeather = true, Prize = 42000, Xp = 4200,
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 10, QualifyingMinutes = 8,
             },
             new CareerEvent
             {
                 Id = "supercar_showdown", Name = "Supercar Showdown", RegionId = "copperleaf", Scene = CopperleafGP, Level = 11,
                 Laps = 5, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = new CarRules { RoadCarsOnly = true },
                 Time = TimeOfDay.Dusk, Prize = 60000, Xp = 5000,
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 5, QualifyingMinutes = 8,
             },
             new CareerEvent
             {
                 Id = "copperleaf_gp", Name = "Copperleaf Grand Prix", RegionId = "copperleaf", Scene = CopperleafGP, Level = 14,
                 Laps = 6, Opponents = 7, Difficulty = AIDifficulty.Expert, Prize = 90000, Xp = 7000,
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 10, QualifyingMinutes = 10,
             },
 
             // ---- Proving Grounds
@@ -132,6 +138,7 @@ namespace GTR.Career
                 Id = "oval_thunder", Name = "Oval Thunder", RegionId = "proving", Scene = TestOval, Level = 8,
                 Laps = 12, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max400, Time = TimeOfDay.Dusk,
                 Prize = 20000, Xp = 2200,
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 3,
             },
         };
 
@@ -152,6 +159,7 @@ namespace GTR.Career
                 Id = "sport_350", Name = "Sport 350 Series", RegionId = "copperleaf", Level = 6,
                 Difficulty = AIDifficulty.Hard, Rules = Max350, RoundPrize = 15000, RoundXp = 1600,
                 Bonus = new[] { 60000, 30000, 18000 }, GiftCarId = "granville_rampart_v8",
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 5,
             }
             .Round(CopperleafWest, 3)
             .Round(CopperleafEast, 4, TimeOfDay.Dusk)
@@ -163,6 +171,7 @@ namespace GTR.Career
                 Id = "grand_touring", Name = "Grand Touring Championship", RegionId = "copperleaf", Level = 12,
                 Difficulty = AIDifficulty.Expert, RoundPrize = 40000, RoundXp = 4000,
                 Bonus = new[] { 200000, 100000, 60000 }, GiftCarId = "velloro_aurea_v12",
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 5, QualifyingMinutes = 8,
             }
             .Round(CopperleafOriginal, 4)
             .Round(CopperleafWest, 4, TimeOfDay.Dusk)
@@ -311,6 +320,11 @@ namespace GTR.Career
         public const int MaxLevel = 40;
         /// <summary>Extra share of prize money and XP for a race without a reset.</summary>
         public const float CleanBonus = 0.2f;
+
+        /// <summary>Pole position in qualifying pays this share of the winner's prize.</summary>
+        public const float PoleShare = 0.1f;
+
+        public static int PoleBonusFor(CareerEvent e) => Mathf.RoundToInt(e.Prize * PoleShare / 50f) * 50;
 
         /// <summary>Share of the winner's prize and XP for each finishing place.</summary>
         public static readonly float[] PlaceShares = { 1f, 0.7f, 0.55f, 0.45f, 0.38f, 0.32f, 0.27f, 0.23f };

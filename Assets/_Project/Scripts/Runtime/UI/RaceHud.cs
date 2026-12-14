@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GTR.Race;
 using GTR.Vehicles;
 using GTR.Weather;
@@ -27,6 +28,9 @@ namespace GTR.UI
 
         private RaceDirector _race;
         private Text _position, _positionOf, _raceTime, _mode;
+        private SessionDirector _session;
+        private Text[,] _tower;
+        private float _towerTimer;
         private WeatherSystem _weather;
         private Text _conditions;
         private float _conditionsTimer;
@@ -113,6 +117,40 @@ namespace GTR.UI
         public void SetRace(RaceDirector race)
         {
             _race = race;
+            PositionBoard();
+        }
+
+        /// <summary>
+        /// Practice or qualifying: the position board shows the place by best lap and the session
+        /// clock, and a timing tower down the left lists everyone's best lap.
+        /// </summary>
+        public void SetSession(SessionDirector session)
+        {
+            _session = session;
+            PositionBoard();
+
+            int rows = Mathf.Min(session.Entrants.Count, 8);
+            RectTransform tower = RetroUI.Box(_canvas.transform, "Timing", new Vector2(0f, 1f), new Vector2(8f, -64f), new Vector2(120f, 14f + rows * 10f));
+            RetroUI.Panel(tower, RetroUI.PanelColor);
+            RetroUI.Label(RetroUI.Rect(tower, "Heading", new Vector2(0f, 1f), Vector2.one, new Vector2(6f, -12f), new Vector2(-6f, -2f)),
+                "BEST LAPS", 8, RetroUI.Accent, TextAnchor.MiddleLeft);
+            _tower = new Text[rows, 3];
+            for (int i = 0; i < rows; i++)
+            {
+                RectTransform row = RetroUI.Rect(tower, $"Row{i}", new Vector2(0f, 1f), Vector2.one,
+                    new Vector2(6f, -22f - i * 10f), new Vector2(-6f, -12f - i * 10f));
+                _tower[i, 0] = RetroUI.Label(RetroUI.Rect(row, "Pos", Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(12f, 0f)),
+                    string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleRight);
+                _tower[i, 1] = RetroUI.Label(RetroUI.Rect(row, "Name", Vector2.zero, Vector2.one, new Vector2(16f, 0f), new Vector2(-44f, 0f)),
+                    string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleLeft);
+                _tower[i, 2] = RetroUI.Label(RetroUI.Rect(row, "Time", new Vector2(1f, 0f), Vector2.one, new Vector2(-44f, 0f), Vector2.zero),
+                    string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleRight);
+            }
+        }
+
+        private void PositionBoard()
+        {
+            if (_position != null) return;
             // Just right of the lap times, clear of the car/track box in the top right corner.
             RectTransform board = RetroUI.Box(_canvas.transform, "Position", new Vector2(0f, 1f), new Vector2(134f, -8f), new Vector2(84f, 40f));
             RetroUI.Panel(board, RetroUI.PanelColor);
@@ -206,6 +244,25 @@ namespace GTR.UI
                         ShowMessage(_laps.LapsCompleted == _race.TotalLaps - 1 ? "FINAL LAP" : $"LAP  {LapTimer.Format(_laps.LastLapTime)}", 2.5f);
                 }
             }
+            else if (_session != null && _session.Player != null)
+            {
+                RaceEntrant me = _session.Player;
+                _position.text = me.BestLap > 0f ? me.Position.ToString() : "-";
+                _positionOf.text = $"/ {_session.Entrants.Count}";
+                _raceTime.text = _session.FlagOut ? "FLAG" : SessionDirector.ClockText(_session.TimeLeft);
+                _raceTime.color = _session.FlagOut || _session.TimeLeft < 60f ? RetroUI.Accent : RetroUI.Dim;
+                _lap.text = _session.FlagOut ? (me.Finished ? "SESSION OVER" : "LAST LAP") : $"LAP {_laps.LapsCompleted + (_laps.LapRunning ? 1 : 0)}";
+                _time.text = $"TIME {LapTimer.Format(_laps.CurrentLapTime)}";
+                _last.text = $"LAST {LapTimer.Format(_laps.LastLapTime)}";
+                _best.text = $"BEST {LapTimer.Format(me.BestLap)}";
+
+                _towerTimer -= Time.unscaledDeltaTime;
+                if (_towerTimer <= 0f)
+                {
+                    _towerTimer = 0.25f;
+                    FillTower();
+                }
+            }
             else if (_laps != null)
             {
                 _lap.text = $"LAP {_laps.LapsCompleted + (_laps.LapRunning ? 1 : 0)}";
@@ -234,6 +291,31 @@ namespace GTR.UI
                 _messageTimer -= Time.unscaledDeltaTime;
                 bool blink = Mathf.Repeat(Time.unscaledTime, 0.5f) < 0.35f;
                 _message.enabled = _messageTimer > 0f && blink;
+            }
+        }
+
+        /// <summary>The fastest drivers by best lap; the player always gets the last row if they're further down.</summary>
+        private void FillTower()
+        {
+            if (_tower == null) return;
+            IReadOnlyList<RaceEntrant> standings = _session.Standings;
+            int rows = _tower.GetLength(0);
+            int mine = -1;
+            for (int i = 0; i < standings.Count; i++) if (standings[i].IsPlayer) mine = i;
+            for (int r = 0; r < rows; r++)
+            {
+                int i = r == rows - 1 && mine >= rows ? mine : r;
+                if (i >= standings.Count)
+                {
+                    for (int c = 0; c < 3; c++) _tower[r, c].text = string.Empty;
+                    continue;
+                }
+                RaceEntrant e = standings[i];
+                Color color = e.IsPlayer ? RetroUI.Accent : RetroUI.Ink;
+                _tower[r, 0].text = (i + 1).ToString();
+                _tower[r, 1].text = e.IsPlayer ? "YOU" : e.Name;
+                _tower[r, 2].text = e.BestLap > 0f ? LapTimer.Format(e.BestLap) : "--";
+                for (int c = 0; c < 3; c++) _tower[r, c].color = color;
             }
         }
 

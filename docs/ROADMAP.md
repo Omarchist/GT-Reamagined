@@ -9,7 +9,7 @@ Every phase ends with something playable.
 | 3. Racing and Sandbox | Race against AI | AI racing lines and difficulty levels, race rules (grid, positions, finish), 3–4 tracks, ~10 fictional cars, Sandbox: quick race and time trial with ghost |
 | 4. Weather and time of day | Atmosphere | Dawn-to-night lighting, rain affecting grip and visuals, selectable before each race |
 | 5. Career | Long-term progression | XP and levels, region and track unlocks, gift cars, credits, garage, dealership, events and championships, saving (see [CAREER.md](CAREER.md)) |
-| 6. Race Weekend | Full event simulation | Practice, qualifying that sets the grid, race, adjustable session lengths |
+| 6. Race Weekend | Full event simulation | Practice, qualifying that sets the grid, race, adjustable session lengths (see [WEEKEND.md](WEEKEND.md)) |
 | 7. Replays and photo mode | Relive and share a race | Race replays with free and trackside cameras, photo mode |
 | 8. Car interiors | Cockpit view | Modelled interiors and an in-car camera |
 | 9. Content and polish | A complete game | More cars and tracks, audio, music, retro menus |

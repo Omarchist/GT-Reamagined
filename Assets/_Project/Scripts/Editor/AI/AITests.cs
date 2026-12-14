@@ -88,8 +88,10 @@ namespace GTR.EditorTools.AI
 
                 // 2. Every car at Hard on the GP layout.
                 report.AppendLine("2. Every car at Hard, Copperleaf Hills GP (flying lap)");
-                report.AppendLine($"{"Car",-28} {"lap 2",9} {"line est",9} {"offs",5} {"resets",6}");
+                report.AppendLine($"{"Car",-28} {"lap 2",9} {"line est",9} {"ratio",6} {"offs",5} {"resets",6}");
                 {
+                    float ratioSum = 0f;
+                    int ratioCount = 0;
                     OpenTrack(gp, out CarCatalog first);
                     var ids = new List<string>();
                     foreach (CarSpec spec in first.Cars) ids.Add(spec.id);
@@ -100,8 +102,20 @@ namespace GTR.EditorTools.AI
                         CarSpec live = catalog.Find(id);
                         Runner r = Spawn(track, live, AISkill.For(AIDifficulty.Hard), RaceDirector.GridSlots(track, 1)[0], null, 2);
                         Simulate(track, new List<Runner> { r }, 2, 400f);
-                        report.AppendLine($"{live.DisplayName,-28} {Lap(r, 1),9} {LapTimer.Format(Estimate(track, live, AISkill.For(AIDifficulty.Hard))),9} {r.Offs,5} {r.Resets,6}");
+                        float estimate = Estimate(track, live, AISkill.For(AIDifficulty.Hard));
+                        string ratio = "  -";
+                        if (r.LapTimes.Count > 1 && estimate > 0f)
+                        {
+                            float k = r.LapTimes[1] / estimate;
+                            ratio = k.ToString("0.000");
+                            ratioSum += k;
+                            ratioCount++;
+                        }
+                        report.AppendLine($"{live.DisplayName,-28} {Lap(r, 1),9} {LapTimer.Format(estimate),9} {ratio,6} {r.Offs,5} {r.Resets,6}");
                     }
+                    if (ratioCount > 0)
+                        report.AppendLine($"Average flying lap / line estimate: {ratioSum / ratioCount:0.000} " +
+                                          $"(race weekends assume {SessionDirector.DefaultPaceFactor:0.000} for AI laps worked out before anyone has set a time)");
                 }
                 report.AppendLine();
 
