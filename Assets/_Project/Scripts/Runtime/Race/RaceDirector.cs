@@ -250,8 +250,8 @@ namespace GTR.Race
                 RacingLine line = RacingLine.For(track);
                 float target = EstimateLap(line, player);
                 others.Sort((a, b) => Mathf.Abs(EstimateLap(line, a) - target).CompareTo(Mathf.Abs(EstimateLap(line, b) - target)));
-                int pool = Mathf.Min(others.Count, Mathf.Max(3, count));
-                for (int i = 0; i < count; i++) field.Add(others[i % pool]);
+                int nearest = Mathf.Min(others.Count, Mathf.Max(3, count));
+                for (int i = 0; i < count; i++) field.Add(others[i % nearest]);
             }
             else
             {
