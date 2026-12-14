@@ -83,6 +83,8 @@ namespace GTR.EditorTools.Tracks
             public bool Main;
             public bool Tunnel;
             public float PortalDistance;
+            /// <summary>Banking (rise per metre) of the nearest road there, 0 when flat.</summary>
+            public float Bank;
         }
 
         private sealed class Context
@@ -346,13 +348,16 @@ namespace GTR.EditorTools.Tracks
                     if (d2 >= hit.Distance * hit.Distance) continue;
                     hit.Distance = Mathf.Sqrt(d2);
                     hit.Height = Mathf.Lerp(a.y, b.y, t);
+                    hit.Bank = 0f;
                     if (path.Bank != null && len2 > 0f)
                     {
                         // On a banked road the surface (and the ground beside it, out to the barriers)
                         // follows the slope across.
                         float lateral = -(px * abz - pz * abx) / Mathf.Sqrt(len2);
                         lateral = Mathf.Clamp(lateral, -(BarrierOffset + 1f), BarrierOffset + 1f);
-                        hit.Height += TrackPath.Rise(Mathf.Lerp(path.Bank[i], path.Bank[j], t), lateral, path.BankPivot);
+                        float bank = Mathf.Lerp(path.Bank[i], path.Bank[j], t);
+                        hit.Height += TrackPath.Rise(bank, lateral, path.BankPivot);
+                        hit.Bank = Mathf.Abs(lateral) < BarrierOffset ? Mathf.Abs(bank) : 0f;
                     }
                     hit.Main = road.Main;
                     hit.Tunnel = road.Main && road.InTunnel[i];
@@ -457,7 +462,9 @@ namespace GTR.EditorTools.Tracks
 
             float target, flat, blend;
             if (hit.Tunnel) { target = hit.Height + TunnelCover; flat = 32f; blend = 50f; }
-            else if (hit.Main) { target = hit.Height - GroundBelowRoad; flat = 20f; blend = 45f; }
+            // Under a banked road the ground sits lower: the heightfield's 8 m triangles cut straight
+            // across the bend in the surface at the inside edge and would poke through the asphalt.
+            else if (hit.Main) { target = hit.Height - GroundBelowRoad - hit.Bank * GroundCell * 0.75f; flat = 20f; blend = 45f; }
             else { target = hit.Height - GroundBelowRoad; flat = 18f; blend = 35f; }
 
             float w = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(flat, flat + blend, hit.Distance));
