@@ -22,4 +22,8 @@
 - AI drivers (`GTR.AI.AIDriver`) follow a `RacingLine` worked out from `TrackInfo.Centreline` at runtime;
   quick races are run by `GTR.Race.RaceDirector`, Time Trial ghosts by `GhostRunner`. Check AI changes with
   `AITests` (see `docs/RACING.md`).
+- Time of day and rain are run by `GTR.Weather.WeatherSystem` (placed by `CreatePlayerRig`, configured by
+  `RaceSession`); wet grip lives in `TrackConditions`. Car lamps glow from `<id>_Glow.png` lamp masks painted by
+  the Blender generator. Lights for headlights/floodlights go through `GTR.Rendering.RetroLights`, not URP lights.
+  See `docs/WEATHER.md`.
 - Phases are in `docs/ROADMAP.md`.

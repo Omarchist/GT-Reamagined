@@ -131,11 +131,20 @@ def bake_texture(spec, cs, objs, size):
     col = painter.paint(P, Nt[t_idx], Kt[t_idx], Partt[t_idx], TS[t_idx])
     img[rows, cols] = col
     filled[rows, cols] = True
+    glow = np.zeros((size, size, 3))
+    glow[rows, cols] = painter.glow
+    glow, _ = dilate(glow, filled.copy(), iterations=4)
     img, filled = dilate(img, filled, iterations=4)
     img[~filled] = (0.06, 0.06, 0.06)
     if spec.get("quantize", True):
         img = np.round(img * 31.0) / 31.0
-    return img
+    return img, glow
+
+
+def shrink_max(img, factor):
+    """Downsamples by taking the brightest texel of each block, so small lamps survive."""
+    size = img.shape[0] // factor
+    return img[:size * factor, :size * factor].reshape(size, factor, size, factor, -1).max(axis=(1, 3))
 
 
 def save_png(img, path, name):
@@ -257,15 +266,18 @@ def build_car(spec, out_dir, blend_dir=None, tex_size=None):
     geo = build_geometry(spec)
     objs = [geo["body"]] + list(geo["wheels"].values())
     unwrap(objs, list(geo["wheels"].values()))
-    img = bake_texture(spec, geo["shape"], objs, size)
+    img, glow = bake_texture(spec, geo["shape"], objs, size)
     car_id = spec["id"]
     tex_path = os.path.join(out_dir, car_id + "_Paint.png")
     image = save_png(img, tex_path, car_id + "_Paint")
+    # Lamp mask for Unity (R = headlamps, G = tail lamps), a quarter of the paint's size.
+    glow_path = os.path.join(out_dir, car_id + "_Glow.png")
+    save_png(np.clip(shrink_max(glow, 4), 0.0, 1.0), glow_path, car_id + "_Glow")
     mat = make_material(car_id + "_Paint", image)
     root = assemble(spec, geo, mat)
     fbx_path = os.path.join(out_dir, car_id + ".fbx")
     export_fbx(root, fbx_path)
-    info = dict(id=car_id, fbx=fbx_path, texture=tex_path, tris=stats(root))
+    info = dict(id=car_id, fbx=fbx_path, texture=tex_path, glow=glow_path, tris=stats(root))
     if blend_dir:
         os.makedirs(blend_dir, exist_ok=True)
         blend_path = os.path.join(blend_dir, car_id + ".blend")

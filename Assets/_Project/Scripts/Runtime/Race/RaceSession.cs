@@ -6,6 +6,7 @@ using GTR.Rendering;
 using GTR.Tracks;
 using GTR.UI;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -41,6 +42,7 @@ namespace GTR.Race
         private RaceDirector _director;
         private GhostRunner _ghost;
         private RaceResults _results;
+        private WeatherSystem _weather;
         private readonly List<VehicleController> _field = new List<VehicleController>();
 
         public VehicleController Car => _car;
@@ -48,6 +50,7 @@ namespace GTR.Race
         public RaceDirector Director => _director;
         public GhostRunner Ghost => _ghost;
         public RaceResults Results => _results;
+        public WeatherSystem Weather => _weather;
 
         private void Start()
         {
@@ -79,6 +82,15 @@ namespace GTR.Race
             string trackName = _track != null ? _track.DisplayName : SceneManager.GetActiveScene().name;
             _hud = new GameObject("HUD").AddComponent<RaceHud>();
             _hud.Build(_camera, _car, _track != null ? _laps : null, trackName);
+
+            // Time of day and weather: what was picked in the menu, or the scene's own settings
+            // when the track is played straight from the editor.
+            _weather = FindAnyObjectByType<WeatherSystem>();
+            if (_weather == null) _weather = gameObject.AddComponent<WeatherSystem>();
+            if (GameSession.FromMenu)
+                _weather.Configure(GameSession.TimeOfDay, GameSession.Weather, GameSession.ClockSpeed, GameSession.ChangingWeather, System.Environment.TickCount);
+            _weather.Announce += text => _hud.ShowMessage(text, 3f);
+            _hud.SetConditions(_weather);
 
             switch (_mode)
             {

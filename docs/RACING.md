@@ -4,7 +4,8 @@ Phase 3 adds AI opponents, race rules and the Sandbox modes.
 
 ## Sandbox modes
 
-Title screen → **Sandbox** → mode → car → track.
+Title screen → **Sandbox** → mode → car → track → setup (time of day and weather for every
+mode, see [WEATHER.md](WEATHER.md); the field as well for a quick race).
 
 | Mode | What it is |
 | --- | --- |

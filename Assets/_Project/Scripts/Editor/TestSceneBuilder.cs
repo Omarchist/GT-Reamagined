@@ -23,6 +23,9 @@ namespace GTR.EditorTools
         internal const string GeneratedDir = Root + "/Generated";
         internal const string RetroLitShader = "GTR/Retro Lit";
         internal const string RetroScreenShader = "GTR/Retro Screen";
+        internal const string RetroSkyShader = "GTR/Retro Sky";
+        internal const string RetroRainShader = "GTR/Retro Rain";
+        internal const string RetroSprayShader = "GTR/Retro Spray";
 
         /// <summary>
         /// The car the player drives in the test scene and on generated tracks: one of the models in
@@ -80,6 +83,9 @@ namespace GTR.EditorTools
             Material carPaint = MakeMaterial("CarPaint", lit, null, Vector2.one, new Color(0.85f, 0.12f, 0.10f));
             Material carGlass = MakeMaterial("CarGlass", lit, null, Vector2.one, new Color(0.10f, 0.12f, 0.16f));
             Material tyre = MakeMaterial("Tyre", lit, null, Vector2.one, new Color(0.08f, 0.08f, 0.08f));
+            SetWetResponse(asphalt, 1f);
+            SetWetResponse(kerb, 0.85f);
+            SetWetResponse(grass, 0.25f);
             var blockMats = new[]
             {
                 MakeMaterial("BlockA", lit, null, Vector2.one, new Color(0.80f, 0.78f, 0.70f)),
@@ -158,8 +164,9 @@ namespace GTR.EditorTools
         // ------------------------------------------------------------------ car
 
         /// <summary>
-        /// Places the player's car (see <see cref="PlayerCarId"/>) with the retro chase camera and a
-        /// race session, which swaps in the car picked in the menu and builds the HUD at runtime.
+        /// Places the player's car (see <see cref="PlayerCarId"/>) with the retro chase camera, a
+        /// race session, which swaps in the car picked in the menu and builds the HUD at runtime,
+        /// and the weather (time of day, rain).
         /// Shared by the test scene and the track builders. The material arguments are unused and
         /// kept so the track builders don't need to change.
         /// </summary>
@@ -198,6 +205,13 @@ namespace GTR.EditorTools
             SetField(session, "chaseCamera", chase);
             SetField(session, "retroCamera", retro);
             SetField(session, "placedCar", vehicle);
+
+            // Time of day and weather. The shader references also get the shaders into builds.
+            var weather = new GameObject("Weather").AddComponent<GTR.Weather.WeatherSystem>();
+            SetField(weather, "skyShader", Shader.Find(RetroSkyShader));
+            SetField(weather, "rainShader", Shader.Find(RetroRainShader));
+            SetField(weather, "sprayShader", Shader.Find(RetroSprayShader));
+            SetField(weather, "gameCamera", cam);
             return car;
         }
 
@@ -333,6 +347,13 @@ namespace GTR.EditorTools
             material.SetColor("_BaseColor", color ?? Color.white);
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>How much a material shows the rain (Retro Lit's _WetResponse): 1 for roads.</summary>
+        internal static void SetWetResponse(Material material, float response)
+        {
+            material.SetFloat("_WetResponse", response);
+            EditorUtility.SetDirty(material);
         }
 
         internal static Mesh SaveMesh(Mesh mesh, string name)
