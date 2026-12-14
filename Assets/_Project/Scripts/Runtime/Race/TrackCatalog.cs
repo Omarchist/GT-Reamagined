@@ -17,6 +17,8 @@ namespace GTR.Race
             [Tooltip("Scene name as listed in Build Profiles.")]
             public string sceneName;
             public float lengthKm;
+            [Tooltip("Track map for the menu: the centreline seen from above, scaled into 0..1, starting at the start line.")]
+            public Vector2[] outline;
         }
 
         [SerializeField] private List<Entry> tracks = new List<Entry>();

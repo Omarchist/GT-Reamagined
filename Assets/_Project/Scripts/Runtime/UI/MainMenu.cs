@@ -34,6 +34,11 @@ namespace GTR.UI
 
         private CarCatalog _cars;
         private TrackCatalog _tracks;
+        private List<TrackCatalog.Entry> _trackList = new List<TrackCatalog.Entry>();
+        private RawImage _trackMap;
+        private Text _trackMapLabel;
+        private Texture2D _trackMapTexture;
+        private int _trackMapShown = -2;
         private MenuPage _screen;
         private Canvas _canvas;
 
@@ -211,8 +216,69 @@ namespace GTR.UI
             string selected = GameSession.SelectedTrackScene;
             int index = available.FindIndex(t => t.sceneName == selected);
             _trackMenu.Selected = Mathf.Max(0, index);
+            _trackList = available;
+
+            // Track map of the highlighted layout, on the right.
+            RectTransform mapBox = RetroUI.Box(_trackPage, "Map", new Vector2(1f, 1f), new Vector2(-14f, -34f), new Vector2(118f, 132f));
+            mapBox.pivot = new Vector2(1f, 1f);
+            RetroUI.Panel(mapBox, SolidPanel);
+            RectTransform mapRect = RetroUI.Rect(mapBox, "Outline", Vector2.zero, Vector2.one, new Vector2(7f, 20f), new Vector2(-7f, -7f));
+            _trackMap = mapRect.gameObject.AddComponent<RawImage>();
+            _trackMap.raycastTarget = false;
+            _trackMapLabel = RetroUI.Label(RetroUI.Rect(mapBox, "Caption", Vector2.zero, new Vector2(1f, 0f), new Vector2(6f, 4f), new Vector2(-6f, 18f)),
+                string.Empty, 8, RetroUI.Dim, TextAnchor.MiddleCenter);
+            _trackMapShown = -2;
 
             Footer(_trackPage, "ENTER  choose     ESC  back");
+        }
+
+        private void UpdateTrackMap()
+        {
+            if (_trackMap == null) return;
+            int index = _trackMenu.Selected < _trackList.Count ? _trackMenu.Selected : -1;
+            if (index == _trackMapShown) return;
+            _trackMapShown = index;
+            TrackCatalog.Entry entry = index >= 0 ? _trackList[index] : null;
+            Vector2[] outline = entry != null ? entry.outline : null;
+            _trackMap.enabled = outline != null && outline.Length > 3;
+            _trackMapLabel.text = entry != null ? entry.displayName.ToUpperInvariant() : string.Empty;
+            if (!_trackMap.enabled) return;
+
+            const int size = 104;
+            if (_trackMapTexture == null)
+            {
+                _trackMapTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                _trackMap.texture = _trackMapTexture;
+            }
+            var pixels = new Color32[size * size];
+            Color32 road = new Color32(235, 235, 225, 255), shade = new Color32(20, 26, 40, 255), start = new Color32(255, 200, 40, 255);
+            void Plot(int x, int y, Color32 c, int r)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int px = x + dx, py = y + dy;
+                        if (px >= 0 && py >= 0 && px < size && py < size) pixels[py * size + px] = c;
+                    }
+            }
+            void Line(Vector2 a, Vector2 b, Color32 c, int r)
+            {
+                Vector2 pa = a * (size - 9) + Vector2.one * 4f, pb = b * (size - 9) + Vector2.one * 4f;
+                int steps = Mathf.CeilToInt(Vector2.Distance(pa, pb)) + 1;
+                for (int s = 0; s <= steps; s++)
+                {
+                    Vector2 p = Vector2.Lerp(pa, pb, s / (float)steps);
+                    Plot(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y), c, r);
+                }
+            }
+            // A dark outline under a light road line, then the start/finish marker.
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < outline.Length; i++)
+                    Line(outline[i], outline[(i + 1) % outline.Length], pass == 0 ? shade : road, pass == 0 ? 2 : 1);
+            Vector2 s0 = outline[0] * (size - 9) + Vector2.one * 4f;
+            Plot(Mathf.RoundToInt(s0.x), Mathf.RoundToInt(s0.y), start, 2);
+            _trackMapTexture.SetPixels32(pixels);
+            _trackMapTexture.Apply(false);
         }
 
         private void PickTrack(TrackCatalog.Entry track)
@@ -611,6 +677,7 @@ namespace GTR.UI
                     break;
                 case MenuPage.Tracks:
                     _trackMenu.Tick();
+                    UpdateTrackMap();
                     if (MenuInput.Back) Show(MenuPage.Cars);
                     break;
                 case MenuPage.Options:

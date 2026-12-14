@@ -12,5 +12,5 @@ Every phase ends with something playable.
 | 6. Race Weekend | Full event simulation | Practice, qualifying that sets the grid, race, adjustable session lengths (see [WEEKEND.md](WEEKEND.md)) |
 | 7. Replays and photo mode | Relive and share a race | Race replays with TV trackside and onboard cameras, saved replays, photo mode with retro picture settings (see [REPLAYS.md](REPLAYS.md)) |
 | 8. Car interiors | Cockpit view | Modelled cockpits for every car, working dials, a turning steering wheel, an in-car camera that also works in replays and photo mode (see [INTERIORS.md](INTERIORS.md)) |
-| 9. Content and polish | A complete game | More cars and tracks, audio, music, retro menus |
+| 9. Content and polish | A complete game | Saltwind Bay and Red Mesa Speedway (two layouts each), four more cars, synthesized engine/tyre/ambient sound, original music made in code, track maps in the menu, working mirrors (see [CONTENT.md](CONTENT.md), [AUDIO.md](AUDIO.md)) |
 | 10. Logitech G923 | Wheel support | Wheel and pedal mapping, calibration, force feedback |

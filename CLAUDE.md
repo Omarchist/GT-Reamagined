@@ -42,4 +42,7 @@
   `<id>_Cockpit.json`; `CarModelPostprocessor` adds `CarCockpit`, which hides the interior until a camera calls
   `SetViewed`, and drives the dial needles and steering wheel. `CockpitView` is the in-car camera used by
   `ChaseCamera`, `ReplayCamera` and `PhotoMode`. Check changes with `CockpitTests` (see `docs/INTERIORS.md`).
+- Sound and music (`GTR.Audio`) are synthesized in code at start-up: `CarAudio` on every car (from
+  `CarSpec.cylinders/engineLayout/turbo`), `GameAudio` owns the listener, menu sounds and `MusicComposer`'s
+  songs. No recorded samples. See `docs/AUDIO.md`. Phase 9 tracks/cars/menus are in `docs/CONTENT.md`.
 - Phases are in `docs/ROADMAP.md`.

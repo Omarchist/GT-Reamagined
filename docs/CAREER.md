@@ -39,6 +39,15 @@ Sandbox is unchanged: every car and track, no strings attached.
 | --- | --- | --- |
 | Copperleaf Valley | 1 | East (1), West (1), Original (2), GP (4) |
 | Proving Grounds | 3 | Test Oval (3) |
+| Saltwind Coast | 4 | Harbour (4), GP (6) |
+| Red Mesa | 7 | Oval (7), Road Course (8) |
+
+Phase 9 events: Harbour Sprint (4), Promenade Classic (5), Lighthouse Trophy (6), Saltwind Night
+Race (10), Mesa 500 (7), Infield Challenge (8), Desert Dusk Duel (11), Red Mesa Night Oval (13), and
+the Coast to Desert Cup championship (8, gift: Calvesi Fulmine 16V Evo). The Grand Touring
+Championship now visits Saltwind GP and both Red Mesa layouts. New dealership cars: Moriya Tsubame
+MR-T and Calvesi Fulmine (level 4), Halden Regent V8 (7), Velloro Aurea GTR (14); the Aurea GTR is
+also the level 20 gift. `CareerCalendar.cs` is the source of truth.
 
 ### Events
 
