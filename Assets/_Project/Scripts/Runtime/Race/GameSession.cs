@@ -1,5 +1,6 @@
 using GTR.AI;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEngine;
 
 namespace GTR.Race
@@ -47,6 +48,13 @@ namespace GTR.Race
         private const string FieldKey = "GTR.Race.Field";
         private const string GridKey = "GTR.Race.Grid";
         private const string GhostKey = "GTR.TimeTrial.Ghost";
+        private const string TimeOfDayKey = "GTR.Conditions.TimeOfDay";
+        private const string WeatherKey = "GTR.Conditions.Weather";
+        private const string ClockKey = "GTR.Conditions.Clock";
+        private const string ChangingWeatherKey = "GTR.Conditions.ChangingWeather";
+
+        /// <summary>How much faster than real time the clock can run during a drive (0 = it doesn't).</summary>
+        public static readonly int[] ClockSpeeds = { 0, 10, 30, 60, 120 };
 
         public const int MaxOpponents = 7;
         public const int MaxLaps = 20;
@@ -91,6 +99,36 @@ namespace GTR.Race
         {
             get => PlayerPrefs.GetInt(GhostKey, 1) != 0;
             set { PlayerPrefs.SetInt(GhostKey, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Time of day for the next drive (any mode).</summary>
+        public static TimeOfDay TimeOfDay
+        {
+            get => (TimeOfDay)Mathf.Clamp(PlayerPrefs.GetInt(TimeOfDayKey, (int)TimeOfDay.Day), 0, (int)TimeOfDay.Random);
+            set { PlayerPrefs.SetInt(TimeOfDayKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Weather for the next drive (any mode).</summary>
+        public static WeatherKind Weather
+        {
+            get => (WeatherKind)Mathf.Clamp(PlayerPrefs.GetInt(WeatherKey, (int)WeatherKind.Dry), 0, (int)WeatherKind.Random);
+            set { PlayerPrefs.SetInt(WeatherKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Index into <see cref="ClockSpeeds"/>: how fast time passes during the drive.</summary>
+        public static int ClockSpeedIndex
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(ClockKey, 0), 0, ClockSpeeds.Length - 1);
+            set { PlayerPrefs.SetInt(ClockKey, Mathf.Clamp(value, 0, ClockSpeeds.Length - 1)); PlayerPrefs.Save(); }
+        }
+
+        public static float ClockSpeed => ClockSpeeds[ClockSpeedIndex];
+
+        /// <summary>Let the weather change during the drive.</summary>
+        public static bool ChangingWeather
+        {
+            get => PlayerPrefs.GetInt(ChangingWeatherKey, 0) != 0;
+            set { PlayerPrefs.SetInt(ChangingWeatherKey, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         /// <summary>True once the main menu has run, so track scenes know a choice was made.</summary>

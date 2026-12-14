@@ -12,7 +12,8 @@ namespace GTR.EditorTools.Tracks
     /// Turns a <see cref="CircuitSpec"/> into one scene per layout: road, kerbs, verges,
     /// barriers, tunnels, terrain shaped around the road, closed-off service roads for the
     /// parts of the venue the layout doesn't use, autumn trees, buildings, the start gantry,
-    /// the placeholder car and the retro camera.
+    /// floodlights and tunnel lamps for night races, the player's car, the retro camera and
+    /// the weather.
     /// </summary>
     internal static class CircuitBuilder
     {
@@ -33,6 +34,9 @@ namespace GTR.EditorTools.Tracks
         private const float PortalWidth = 34f;        // half width of the portal wall
         private const int PortalSamples = 6;          // length of the portal aprons, in samples
         private const int PortalExtension = 3;        // concrete tunnel continues this many samples past the hillside
+
+        private const float FloodlightSpacing = 60f;
+        private const float FloodlightHeight = 18f;
 
         private const float GroundCell = 8f;
         private const float GroundMargin = 260f;
@@ -94,11 +98,12 @@ namespace GTR.EditorTools.Tracks
             public Vector2 NoiseOffset;
             public Materials Mat;
             public readonly List<Vector3> ViewPoints = new List<Vector3>();
+            public readonly List<TrackLighting.Lamp> TunnelLamps = new List<TrackLighting.Lamp>();
         }
 
         private sealed class Materials
         {
-            public Material Asphalt, ServiceAsphalt, Kerb, Verge, Ground, Barrier, Concrete, TunnelWall, Lamp, StartLine, Props;
+            public Material Asphalt, ServiceAsphalt, Kerb, Verge, Ground, Barrier, Concrete, TunnelWall, Lamp, StartLine, Props, FloodLamp;
             public Material CarPaint, CarGlass, Tyre;
             public Shader Screen;
         }
@@ -147,6 +152,7 @@ namespace GTR.EditorTools.Tracks
                 BuildBuildings(ctx, root.transform);
                 BuildStartArea(ctx, root.transform);
                 BuildMarshalPosts(ctx, root.transform);
+                BuildFloodlights(ctx, root.transform, root.AddComponent<TrackLighting>());
 
                 // Car on the grid, 20 m behind the line.
                 TrackPath path = ctx.Main.Path;
@@ -575,6 +581,15 @@ namespace GTR.EditorTools.Tracks
                     int k = path.Wrap(i);
                     lamps.AddBox(path.Points[k] + Vector3.up * (h - 0.08f), Quaternion.LookRotation(path.Forward[k]),
                         new Vector3(0.8f, 0.12f, 2.2f), lampColor);
+                    // Each lamp also lights the tunnel at night (TrackLighting).
+                    ctx.TunnelLamps.Add(new TrackLighting.Lamp
+                    {
+                        position = path.Points[k] + Vector3.up * (h - 0.6f),
+                        direction = Vector3.down,
+                        range = 13f,
+                        spotAngle = 0f,
+                        color = new Color(1f, 0.82f, 0.5f) * 1.3f,
+                    });
                 }
 
                 // Ground is cut away around the point where it switches to hill height; an apron
@@ -815,6 +830,64 @@ namespace GTR.EditorTools.Tracks
             AddMeshObject(ctx, parent, "Start Gantry", gantry.ToMesh("StartGantry"), ctx.Mat.Props, true);
         }
 
+        /// <summary>
+        /// Floodlight towers outside the barriers every <see cref="FloodlightSpacing"/> metres, on the
+        /// outside of corners and alternating sides on straights. Their beams, and the tunnel lamps,
+        /// go to the scene's <see cref="TrackLighting"/>; the weather turns them on at night.
+        /// </summary>
+        private static void BuildFloodlights(Context ctx, Transform parent, TrackLighting lighting)
+        {
+            TrackPath path = ctx.Main.Path;
+            var towers = new MeshBuilder();
+            var faces = new MeshBuilder();
+            var beams = new List<TrackLighting.Lamp>();
+            Color steel = new Color(0.45f, 0.47f, 0.50f), frame = new Color(0.16f, 0.17f, 0.19f);
+            float next = 25f, side = 1f;
+
+            for (int i = 0; i < path.Count; i++)
+            {
+                if (path.Distance[i] < next || ctx.Main.Covered[i] || ctx.Main.PortalDistance[i] < 25f) continue;
+                float k = path.Curvature[i];
+                float s = Mathf.Abs(k) > 1f / 150f ? (k >= 0f ? -1f : 1f) : side;
+                Vector3 foot = path.Points[i] + path.Right[i] * s * (BarrierOffset + 3.5f);
+                float y = GroundHeight(ctx, foot.x, foot.z, out RoadHit hit);
+                if (hit.Distance < BarrierOffset + 2f || NearBuilding(ctx, foot.x, foot.z)) continue;
+                foot.y = y;
+
+                Vector3 toRoad = -path.Right[i] * s;
+                Quaternion facing = Quaternion.LookRotation(toRoad);
+                Quaternion tilt = facing * Quaternion.Euler(28f, 0f, 0f);
+                float top = Mathf.Max(FloodlightHeight, path.Points[i].y - y + FloodlightHeight);
+                Vector3 head = foot + Vector3.up * top + toRoad * 0.5f;
+
+                towers.AddBox(foot + Vector3.up * (top * 0.5f), facing, new Vector3(0.45f, top, 0.45f), steel);
+                towers.AddBox(head - tilt * Vector3.forward * 0.15f, tilt, new Vector3(3.4f, 1.7f, 0.4f), frame);
+                faces.AddBox(head + tilt * Vector3.forward * 0.08f, tilt, new Vector3(3.0f, 1.3f, 0.12f), Color.white);
+
+                Vector3 aim = path.Points[i] + path.Forward[i] * 4f;
+                beams.Add(new TrackLighting.Lamp
+                {
+                    position = head + tilt * Vector3.forward * 0.6f,
+                    direction = (aim - head).normalized,
+                    range = 62f,
+                    spotAngle = 56f,
+                    color = new Color(1f, 0.95f, 0.86f) * 2.1f,
+                });
+
+                next = path.Distance[i] + FloodlightSpacing;
+                side = -s;
+            }
+
+            Renderer heads = null;
+            if (!towers.IsEmpty)
+            {
+                AddMeshObject(ctx, parent, "Floodlight Towers", towers.ToMesh("FloodlightTowers"), ctx.Mat.Props, false);
+                heads = AddMeshObject(ctx, parent, "Floodlight Lamps", faces.ToMesh("FloodlightLamps"), ctx.Mat.FloodLamp, false)
+                    .GetComponent<Renderer>();
+            }
+            lighting.Configure(beams.ToArray(), ctx.TunnelLamps.ToArray(), heads != null ? new[] { heads } : new Renderer[0]);
+        }
+
         private static void BuildMarshalPosts(Context ctx, Transform parent)
         {
             TrackPath path = ctx.Main.Path;
@@ -930,12 +1003,24 @@ namespace GTR.EditorTools.Tracks
             m.Lamp = TestSceneBuilder.MakeMaterial($"{k}/Lamp", lit, null, Vector2.one, new Color(1f, 0.85f, 0.55f));
             m.StartLine = TestSceneBuilder.MakeMaterial($"{k}/StartLine", lit, TestSceneBuilder.MakeTexture($"{k}/StartLine", 8, CheckerPixel), Vector2.one);
             m.Props = TestSceneBuilder.MakeMaterial($"{k}/Props", lit, null, Vector2.one);
+            m.FloodLamp = TestSceneBuilder.MakeMaterial($"{k}/FloodLamp", lit, null, Vector2.one, new Color(0.95f, 0.95f, 0.88f));
 
             SetFloat(m.Ground, "_UseVertexColor", 1f);
             SetFloat(m.Props, "_UseVertexColor", 1f);
             SetFloat(m.TunnelWall, "_UseVertexColor", 1f);
             SetFloat(m.Concrete, "_UseVertexColor", 1f);
             SetFloat(m.Lamp, "_Emission", 1f);
+            SetFloat(m.FloodLamp, "_Emission", 0f); // lit at night by TrackLighting
+
+            // How much each surface shows the rain.
+            SetFloat(m.Asphalt, "_WetResponse", 1f);
+            SetFloat(m.ServiceAsphalt, "_WetResponse", 1f);
+            SetFloat(m.StartLine, "_WetResponse", 1f);
+            SetFloat(m.Kerb, "_WetResponse", 0.85f);
+            SetFloat(m.Verge, "_WetResponse", 0.35f);
+            SetFloat(m.Barrier, "_WetResponse", 0.3f);
+            SetFloat(m.Concrete, "_WetResponse", 0.3f);
+            SetFloat(m.Ground, "_WetResponse", 0.2f);
 
             // Shared with the test scene so the car looks the same everywhere.
             m.CarPaint = TestSceneBuilder.MakeMaterial("CarPaint", lit, null, Vector2.one, new Color(0.85f, 0.12f, 0.10f));
@@ -950,7 +1035,7 @@ namespace GTR.EditorTools.Tracks
             EditorUtility.SetDirty(material);
         }
 
-        private static void AddMeshObject(Context ctx, Transform parent, string name, Mesh mesh, Material material, bool collider)
+        private static GameObject AddMeshObject(Context ctx, Transform parent, string name, Mesh mesh, Material material, bool collider)
         {
             string path = $"{ctx.AssetDir}/{ctx.Layout.Name}/{mesh.name}.asset";
             AssetDatabase.DeleteAsset(path);
@@ -962,6 +1047,7 @@ namespace GTR.EditorTools.Tracks
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
             if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
         }
 
         // ------------------------------------------------------------------ textures

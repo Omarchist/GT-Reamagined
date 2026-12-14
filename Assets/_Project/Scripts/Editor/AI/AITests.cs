@@ -8,6 +8,7 @@ using GTR.EditorTools.Tracks;
 using GTR.Race;
 using GTR.Tracks;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,7 +20,8 @@ namespace GTR.EditorTools.AI
     /// hand, and writes what happened to Logs/ai_tests.txt:
     ///  - the default car at every difficulty on every track (lap times, offs, resets),
     ///  - every car at Hard on Copperleaf Hills GP (lap time against the line's estimate),
-    ///  - a full field of eight from the grid on Copperleaf Hills GP (finishing order, resets).
+    ///  - a full field of eight from the grid on Copperleaf Hills GP (finishing order, resets),
+    ///  - the default car at every difficulty on a soaked GP (wet lap times against dry, offs).
     /// From the command line:
     ///   Unity -batchmode -nographics -quit -projectPath . -executeMethod GTR.EditorTools.AI.AITests.RunBatch [-gtrQuick]
     /// </summary>
@@ -137,10 +139,29 @@ namespace GTR.EditorTools.AI
                         report.AppendLine($"{i + 1,3} {r.Car.Spec.DisplayName,-28} {r.Laps.LapsCompleted,4} {LapTimer.Format(total),9} {LapTimer.Format(best),9} {r.Offs,5} {r.Resets,6}");
                     }
                 }
+                report.AppendLine();
+
+                // 4. In the wet.
+                report.AppendLine("4. Default car at each difficulty on a soaked Copperleaf Hills GP (heavy rain, 2 laps)");
+                report.AppendLine($"{"Level",-7} {"lap 2",9} {"line est",9} {"dry est",9} {"offs",5} {"resets",6} {"max miss",8}");
+                foreach (AIDifficulty level in (AIDifficulty[])Enum.GetValues(typeof(AIDifficulty)))
+                {
+                    TrackInfo track = OpenTrack(gp, out CarCatalog catalog);
+                    CarSpec spec = catalog.Find(CarCatalog.DefaultCarId) ?? catalog.Cars[0];
+                    float dry = Estimate(track, spec, AISkill.For(level));
+                    TrackConditions.Wetness = 1f;
+                    TrackConditions.Rain = 1f;
+                    Runner r = Spawn(track, spec, AISkill.For(level), RaceDirector.GridSlots(track, 1)[0], null, 3);
+                    Simulate(track, new List<Runner> { r }, 2, 500f);
+                    float wet = Estimate(track, spec, AISkill.For(level), TrackConditions.RacingGripFactor());
+                    TrackConditions.Reset();
+                    report.AppendLine($"{level,-7} {Lap(r, 1),9} {LapTimer.Format(wet),9} {LapTimer.Format(dry),9} {r.Offs,5} {r.Resets,6} {r.MaxMiss,8:0.0}");
+                }
             }
             finally
             {
                 Physics.simulationMode = previousMode;
+                TrackConditions.Reset();
             }
 
             string text = report.ToString();
@@ -152,10 +173,11 @@ namespace GTR.EditorTools.AI
 
         private static string Lap(Runner r, int i) => i < r.LapTimes.Count ? LapTimer.Format(r.LapTimes[i]) : "  -";
 
-        private static float Estimate(TrackInfo track, CarSpec spec, AISkill skill)
+        private static float Estimate(TrackInfo track, CarSpec spec, AISkill skill, float trackGrip = 1f)
         {
             RacingLine line = RacingLine.For(track);
-            float[] v = line.SpeedProfile(spec, skill.grip, skill.braking);
+            trackGrip = Mathf.Round(trackGrip * 50f) / 50f;
+            float[] v = line.SpeedProfile(spec, skill.grip * trackGrip, skill.braking * trackGrip);
             float time = 0f;
             for (int i = 0; i < line.Count; i++) time += line.SegmentLength[i] / Mathf.Max(1f, 0.5f * (v[i] + v[(i + 1) % line.Count]));
             return time;

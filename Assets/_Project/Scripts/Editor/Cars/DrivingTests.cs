@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using GTR.Input;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -10,7 +11,8 @@ namespace GTR.EditorTools.Cars
 {
     /// <summary>
     /// Drives every car through scripted tests on a flat plane, without entering Play mode:
-    /// 0-100 and 0-200 km/h, top speed, 100-0 braking, a steady-state circle and a lane change.
+    /// 0-100 and 0-200 km/h, top speed, 100-0 braking (dry and on a soaked track), a steady-state
+    /// circle (dry and wet) and a lane change.
     /// Writes a table to Logs/driving_tests.txt. From the command line:
     ///   Unity -batchmode -nographics -quit -projectPath . -executeMethod GTR.EditorTools.Cars.DrivingTests.RunBatch
     /// </summary>
@@ -38,8 +40,8 @@ namespace GTR.EditorTools.Cars
         private class Result
         {
             public float ZeroTo100 = -1f, ZeroTo200 = -1f, QuarterMile = -1f, TopSpeed;
-            public float Brake100 = -1f;
-            public float CircleLateralG, CircleBodySlip;
+            public float Brake100 = -1f, Brake100Wet = -1f;
+            public float CircleLateralG, CircleBodySlip, CircleWetG;
             public float LaneChangeSlip, LaneChangeSettled;
             public bool Flipped, NaN;
             public string Notes = string.Empty;
@@ -78,8 +80,8 @@ namespace GTR.EditorTools.Cars
             var report = new StringBuilder();
             report.AppendLine("GTR driving tests (flat tarmac, ABS + TCS + auto gearbox, no stability control)");
             report.AppendLine();
-            report.AppendLine($"{"Car",-28} {"0-100",6} {"0-200",6} {"400m",6} {"Vmax",6} {"target",6} {"100-0",6} {"circle",7} {"slip",5} {"lane",5}  notes");
-            report.AppendLine($"{"",-28} {"s",6} {"s",6} {"s",6} {"km/h",6} {"km/h",6} {"m",6} {"g",7} {"deg",5} {"deg",5}");
+            report.AppendLine($"{"Car",-28} {"0-100",6} {"0-200",6} {"400m",6} {"Vmax",6} {"target",6} {"100-0",6} {"wet",6} {"circle",7} {"wet",5} {"slip",5} {"lane",5}  notes");
+            report.AppendLine($"{"",-28} {"s",6} {"s",6} {"s",6} {"km/h",6} {"km/h",6} {"m",6} {"m",6} {"g",7} {"g",5} {"deg",5} {"deg",5}");
 
             try
             {
@@ -88,13 +90,14 @@ namespace GTR.EditorTools.Cars
                     Result r = TestCar(spec);
                     report.AppendLine(
                         $"{spec.DisplayName,-28} {Fmt(r.ZeroTo100),6} {Fmt(r.ZeroTo200),6} {Fmt(r.QuarterMile),6} {r.TopSpeed,6:0} {spec.topSpeedKmh,6:0} " +
-                        $"{Fmt(r.Brake100),6} {r.CircleLateralG,7:0.00} {r.CircleBodySlip,5:0.0} {r.LaneChangeSlip,5:0.0}  " +
+                        $"{Fmt(r.Brake100),6} {Fmt(r.Brake100Wet),6} {r.CircleLateralG,7:0.00} {r.CircleWetG,5:0.00} {r.CircleBodySlip,5:0.0} {r.LaneChangeSlip,5:0.0}  " +
                         (r.Flipped ? "FLIPPED " : "") + (r.NaN ? "NaN " : "") + r.Notes);
                 }
             }
             finally
             {
                 Physics.simulationMode = previousMode;
+                TrackConditions.Reset();
             }
 
             string text = report.ToString();
@@ -143,42 +146,15 @@ namespace GTR.EditorTools.Cars
                     if (result.Flipped || result.NaN) break;
                 }
 
-                // --- Braking from 100 km/h
-                car.Teleport(start, Quaternion.identity);
-                input.Set(1f, 0f, 0f);
-                if (DriveTo(car, input, 100f, 40f, result))
-                {
-                    input.Set(0f, 1f, 0f);
-                    Vector3 brakeStart = car.transform.position;
-                    float bt = 0f;
-                    while (car.SpeedKmh > 0.5f && bt < 15f) { Step(car, result); bt += Dt; }
-                    result.Brake100 = Vector3.Distance(brakeStart, car.transform.position);
-                }
+                // --- Braking from 100 km/h, dry and on a soaked track
+                result.Brake100 = BrakeFrom100(car, input, start, result, 0f);
+                result.Brake100Wet = BrakeFrom100(car, input, start, result, 1f);
 
                 // --- Steady circle at about 80 km/h with 60% steering (near the grip limit)
-                car.Teleport(start, Quaternion.identity);
-                if (DriveTo(car, input, 80f, 40f, result))
-                {
-                    float lateral = 0f, slip = 0f;
-                    int samples = 0;
-                    for (float ct = 0f; ct < 8f; ct += Dt)
-                    {
-                        float throttle = Mathf.Clamp(0.2f + (80f - car.SpeedKmh) * 0.03f, 0f, 0.6f);
-                        input.Set(throttle, 0f, 0.6f);
-                        Step(car, result);
-                        if (ct > 4f)
-                        {
-                            Rigidbody body = car.Body;
-                            float yaw = Vector3.Dot(body.angularVelocity, car.transform.up);
-                            lateral += Mathf.Abs(yaw * body.linearVelocity.magnitude) / 9.81f;
-                            slip = Mathf.Max(slip, BodySlip(car));
-                            samples++;
-                        }
-                    }
-                    result.CircleLateralG = samples > 0 ? lateral / samples : 0f;
-                    result.CircleBodySlip = slip;
-                    if (slip > 25f) result.Notes += "spins on circle ";
-                }
+                result.CircleWetG = Circle(car, input, start, result, 1f, out _);
+                result.CircleLateralG = Circle(car, input, start, result, 0f, out float circleSlip);
+                result.CircleBodySlip = circleSlip;
+                if (circleSlip > 25f) result.Notes += "spins on circle ";
 
                 // --- Lane change at 120 km/h
                 car.Teleport(start, Quaternion.identity);
@@ -199,9 +175,67 @@ namespace GTR.EditorTools.Cars
             }
             finally
             {
+                TrackConditions.Reset();
                 Object.DestroyImmediate(car.gameObject);
             }
             return result;
+        }
+
+        /// <summary>Stopping distance from 100 km/h with the road at a wetness, or -1.</summary>
+        private static float BrakeFrom100(VehicleController car, ScriptedInput input, Vector3 start, Result result, float wetness)
+        {
+            TrackConditions.Wetness = wetness;
+            try
+            {
+                car.Teleport(start, Quaternion.identity);
+                input.Set(1f, 0f, 0f);
+                if (!DriveTo(car, input, 100f, 40f, result)) return -1f;
+                input.Set(0f, 1f, 0f);
+                Vector3 brakeStart = car.transform.position;
+                float bt = 0f;
+                while (car.SpeedKmh > 0.5f && bt < 15f) { Step(car, result); bt += Dt; }
+                return Vector3.Distance(brakeStart, car.transform.position);
+            }
+            finally
+            {
+                TrackConditions.Wetness = 0f;
+            }
+        }
+
+        /// <summary>Average lateral g on a steady circle at about 80 km/h with 60% steering.</summary>
+        private static float Circle(VehicleController car, ScriptedInput input, Vector3 start, Result result, float wetness, out float bodySlip)
+        {
+            bodySlip = 0f;
+            TrackConditions.Wetness = wetness;
+            try
+            {
+                car.Teleport(start, Quaternion.identity);
+                if (!DriveTo(car, input, 80f, 40f, result)) return 0f;
+                {
+                    float lateral = 0f, slip = 0f;
+                    int samples = 0;
+                    for (float ct = 0f; ct < 8f; ct += Dt)
+                    {
+                        float throttle = Mathf.Clamp(0.2f + (80f - car.SpeedKmh) * 0.03f, 0f, 0.6f);
+                        input.Set(throttle, 0f, 0.6f);
+                        Step(car, result);
+                        if (ct > 4f)
+                        {
+                            Rigidbody body = car.Body;
+                            float yaw = Vector3.Dot(body.angularVelocity, car.transform.up);
+                            lateral += Mathf.Abs(yaw * body.linearVelocity.magnitude) / 9.81f;
+                            slip = Mathf.Max(slip, BodySlip(car));
+                            samples++;
+                        }
+                    }
+                    bodySlip = slip;
+                    return samples > 0 ? lateral / samples : 0f;
+                }
+            }
+            finally
+            {
+                TrackConditions.Wetness = 0f;
+            }
         }
 
         /// <summary>Full throttle until the target speed. False if it never got there.</summary>

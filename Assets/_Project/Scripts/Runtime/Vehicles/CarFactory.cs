@@ -6,7 +6,7 @@ namespace GTR.Vehicles
 {
     /// <summary>
     /// Builds a drivable car from a <see cref="CarSpec"/>: rigidbody, body collider, model,
-    /// wheels, physics and a blob shadow. Used at runtime by the race session and by the
+    /// wheels, physics, lamps and a blob shadow. Used at runtime by the race session and by the
     /// editor scene builders.
     /// </summary>
     public static class CarFactory
@@ -69,6 +69,7 @@ namespace GTR.Vehicles
 
             var vehicle = root.AddComponent<VehicleController>();
             vehicle.Initialize(spec, input, assists ?? DrivingAssists.Load());
+            root.AddComponent<CarLamps>().Configure(bounds);
 
             root.transform.SetPositionAndRotation(position, rotation);
             body.position = position;

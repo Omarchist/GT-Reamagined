@@ -1,13 +1,14 @@
 using GTR.Race;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace GTR.UI
 {
     /// <summary>
-    /// In-race display: speed, gear, rev bar, lap times and assist lights, plus position, laps
-    /// and race time in a quick race. Built in code and drawn through the retro camera so it
+    /// In-race display: speed, gear, rev bar, lap times and assist lights, the clock and weather,
+    /// plus position, laps and race time in a quick race. Built in code and drawn through the retro camera so it
     /// shares the game's pixels.
     /// </summary>
     public class RaceHud : MonoBehaviour
@@ -26,6 +27,9 @@ namespace GTR.UI
 
         private RaceDirector _race;
         private Text _position, _positionOf, _raceTime, _mode;
+        private WeatherSystem _weather;
+        private Text _conditions;
+        private float _conditionsTimer;
 
         public Canvas Canvas => _canvas;
 
@@ -123,14 +127,25 @@ namespace GTR.UI
         /// <summary>Small label under the car and track names, e.g. "TIME TRIAL".</summary>
         public void SetMode(string mode)
         {
-            if (_mode == null)
-            {
-                _mode = RetroUI.Label(RetroUI.Box(_canvas.transform, "Mode", new Vector2(1f, 1f), new Vector2(-8f, -38f), new Vector2(170f, 10f)),
-                    string.Empty, 8, RetroUI.Accent, TextAnchor.UpperRight);
-                _mode.rectTransform.pivot = new Vector2(1f, 1f);
-                _mode.rectTransform.anchoredPosition = new Vector2(-8f, -38f);
-            }
+            if (_mode == null) _mode = SmallLabel("Mode", -48f, RetroUI.Accent);
             _mode.text = mode;
+        }
+
+        /// <summary>Clock and weather under the car and track names, e.g. "18:42  LIGHT RAIN".</summary>
+        public void SetConditions(WeatherSystem weather)
+        {
+            _weather = weather;
+            if (_conditions == null) _conditions = SmallLabel("Conditions", -38f, RetroUI.Ink);
+            _conditions.text = weather != null ? weather.Status : string.Empty;
+        }
+
+        private Text SmallLabel(string name, float y, Color color)
+        {
+            Text label = RetroUI.Label(RetroUI.Box(_canvas.transform, name, new Vector2(1f, 1f), new Vector2(-8f, y), new Vector2(170f, 10f)),
+                string.Empty, 8, color, TextAnchor.UpperRight);
+            label.rectTransform.pivot = new Vector2(1f, 1f);
+            label.rectTransform.anchoredPosition = new Vector2(-8f, y);
+            return label;
         }
 
         /// <summary>Shows or hides the whole HUD (hidden behind the results board).</summary>
@@ -201,6 +216,16 @@ namespace GTR.UI
                 {
                     _lastLapCount = _laps.LapsCompleted;
                     ShowMessage(_laps.NewBestThisLap ? $"BEST LAP  {LapTimer.Format(_laps.LastLapTime)}" : $"LAP  {LapTimer.Format(_laps.LastLapTime)}", 3f);
+                }
+            }
+
+            if (_conditions != null && _weather != null)
+            {
+                _conditionsTimer -= Time.unscaledDeltaTime;
+                if (_conditionsTimer <= 0f)
+                {
+                    _conditionsTimer = 0.25f;
+                    _conditions.text = _weather.Status;
                 }
             }
 

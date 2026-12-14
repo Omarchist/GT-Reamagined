@@ -173,9 +173,13 @@ class Painter:
     def paint(self, P, N, kind, part, texel):
         """P, N: (n,3) arrays; kind, part: (n,) ints; texel: (n,) texel size in metres."""
         col = np.zeros((P.shape[0], 3))
+        # Lamp mask, same layout as the paint: R = headlamps, G = tail lamps. Unity lights
+        # them up at night and when braking (see docs/WEATHER.md).
+        self.glow = np.zeros((P.shape[0], 3))
         body = part == 0
         if body.any():
             col[body] = self.paint_body(P[body], N[body], kind[body], texel[body])
+            self.glow[body] = self._glow
         wh = part == 1
         if wh.any():
             col[wh] = self.paint_wheel(P[wh], N[wh], kind[wh], texel[wh])
@@ -191,6 +195,7 @@ class Painter:
         lw = np.maximum(texel * 0.55, 0.004)   # panel line half width
         paint = np.array(s["paint"], dtype=float)
         col = np.tile(paint, (n, 1))
+        self._glow = np.zeros((n, 3))
 
         def K(*ks):
             m = np.zeros(n, dtype=bool)
@@ -613,6 +618,7 @@ class Painter:
             return
         fx, fz = ax[front], z[front]
         c = col[front]
+        head = np.zeros(fx.shape[0])
         trim = np.array(s["trim_color"], dtype=float)
         x0, x1, z0, z1 = s["headlight_box"]
         style = s["headlight"]
@@ -647,6 +653,7 @@ class Painter:
             fzc = (iz0 + iz1) / 2
             d = sd_box(fx, fz, ix1 + 0.10, fzc, 0.06, 0.03, 0.015)
             c[d < 0] = (0.85, 0.82, 0.55)
+            head[d < 0] = 0.8
             c[np.abs(d) < 0.006] = trim
 
         # headlights
@@ -655,6 +662,7 @@ class Painter:
             d = sd_poly(fx, fz, poly)
             m = d < 0
             c[m] = LENS
+            head[m] = 1.0
             inner = m & (d < -0.012)
             # reflector bowls
             w = x1 - x0
@@ -673,6 +681,7 @@ class Painter:
                 xi = x1 - 0.07 if s["indicator"] == "outboard" else x0 + 0.07
                 ind = m & ((fx > xi) if s["indicator"] == "outboard" else (fx < xi))
                 c[ind] = AMBER
+                head[ind] = 0.0
             c[(d > -0.008) & (d < 0.0)] = trim * 1.2
             c[(d >= 0) & (d < 0.004)] = trim
         elif style == "twin_round":
@@ -682,6 +691,7 @@ class Painter:
                 d = sd_circle(fx, fz, xc, zc, r)
                 m = d < 0
                 c[m] = LENS
+                head[m] = 1.0
                 c[m & (d < -r * 0.55)] = (0.98, 0.98, 1.0)
                 c[m & (np.abs(d + r * 0.3) < 0.005)] = (0.6, 0.62, 0.66)
                 c[(d > -0.010) & (d < 0.002)] = CHROME
@@ -696,6 +706,7 @@ class Painter:
             d = sd_circle(fx, fz, xc, zc, r)
             m = d < 0
             c[m] = LENS
+            head[m] = 1.0
             c[m & (d < -r * 0.5)] = (0.98, 0.98, 1.0)
             c[m & (np.abs(d + r * 0.25) < 0.006)] = (0.6, 0.62, 0.66)
             c[(d > -0.012) & (d < 0.002)] = CHROME
@@ -711,6 +722,7 @@ class Painter:
             if style == "popup":
                 d2 = sd_box(fx, fz, x1 - 0.27, zc, 0.09, 0.022, 0.01)
                 c[d2 < 0] = LENS * 0.95
+                head[d2 < 0] = 1.0  # pop-ups stay shut: these lamps do the work
                 c[np.abs(d2) < 0.004] = trim
 
         # number plate
@@ -727,6 +739,7 @@ class Painter:
         tm = (db < -0.004) & font.text_mask(-x[front], fz - bz, s["make"][0], 0.026, bold=True)
         c[tm] = trim
         col[front] = c
+        self._glow[front, 0] = head
 
     def _plate(self, c, u, fz, zc, text, front):
         w, h = 0.26, 0.055
@@ -750,6 +763,7 @@ class Painter:
         rx, rz = ax[rear], z[rear]
         u = x[rear]
         c = col[rear]
+        tail = np.zeros(rx.shape[0])
         trim = np.array(s["trim_color"], dtype=float)
         x0, x1, z0, z1 = s["taillight_box"]
         style = s["taillight"]
@@ -759,6 +773,7 @@ class Painter:
             m = d < 0
             c[m] = RED_LAMP
             w = x1 - x0
+            tail[m & (rx >= x0 + w * 0.5) & (d < -0.01)] = 1.0
             c[m & (rx < x0 + w * 0.28)] = (0.85, 0.84, 0.82)
             c[m & (rx >= x0 + w * 0.28) & (rx < x0 + w * 0.50)] = AMBER
             ribs = m & ((((rz * 100) % 2.4) < 0.5)) & (rx >= x0 + w * 0.5)
@@ -772,6 +787,8 @@ class Painter:
             c[m] = RED_LAMP * 0.9
             centre = m & (rx < x0)
             c[centre] = RED_LAMP * 0.45
+            tail[m & ((rx < x0) | (rx >= x0 + 0.17)) & (d < -0.008)] = 1.0
+            tail[centre] = 0.6
             ribs = m & ((((rz * 100) % 2.0) < 0.45))
             c[ribs] *= 0.75
             c[m & (rx > x0) & (rx < x0 + 0.09)] = (0.86, 0.85, 0.84)
@@ -786,6 +803,7 @@ class Painter:
                 d = sd_circle(rx, rz, xc, zc, r)
                 m = d < 0
                 c[m] = RED_LAMP if i == 0 else RED_LAMP * 0.95
+                tail[m & ((d >= -r * 0.55) | (i == 0))] = 1.0
                 c[m & (d < -r * 0.55)] = RED_LAMP * 1.15 if i == 0 else (0.86, 0.85, 0.84)
                 c[m & (np.abs(d + r * 0.5) < 0.006)] = RED_LAMP * 0.6
                 c[(d > -0.008) & (d < 0.003)] = CHROME * 0.6
@@ -793,6 +811,8 @@ class Painter:
             d = sd_box(rx, rz, 0.0, (z0 + z1) / 2, x1, (z1 - z0) / 2, 0.008)
             m = d < 0
             c[m] = RED_LAMP
+            tail[m] = 1.0
+            tail[m & (rx < x0)] = 0.6
             c[m & (rx < x0)] = RED_LAMP * 0.5
             c[(d > -0.006) & (d < 0.004)] = trim
         # plate
@@ -811,6 +831,7 @@ class Painter:
         c[badge] = CHROME
         c[badge & (((u * 100) % 2.0) < 0.6)] = CHROME * 0.6
         col[rear] = c
+        self._glow[rear, 1] = tail
 
     # ---------------------------------------------------- wheels
     def paint_wheel(self, P, N, kind, texel):
