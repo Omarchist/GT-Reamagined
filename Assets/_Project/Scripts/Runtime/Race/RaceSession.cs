@@ -819,7 +819,10 @@ namespace GTR.Race
 
             RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 150f));
             panel.pivot = new Vector2(0.5f, 0.5f);
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            // Nearly solid, so the HUD corner it covers doesn't show through.
+            Color solid = RetroUI.PanelColor;
+            solid.a = 0.96f;
+            RetroUI.Panel(panel, solid);
             RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -20f), new Vector2(0f, -4f)),
                 "PAUSED", 14, RetroUI.Accent, TextAnchor.MiddleCenter);
 
