@@ -59,6 +59,7 @@ namespace GTR.Race
         private const string PracticeKey = "GTR.Weekend.Practice";
         private const string QualifyingKey = "GTR.Weekend.Qualifying";
         private const string CameraKey = "GTR.Camera.View";
+        private const string MirrorsKey = "GTR.Camera.Mirrors";
 
         /// <summary>How much faster than real time the clock can run during a drive (0 = it doesn't).</summary>
         public static readonly int[] ClockSpeeds = { 0, 10, 30, 60, 120 };
@@ -195,6 +196,13 @@ namespace GTR.Race
         {
             get => _assists ??= DrivingAssists.Load();
             set { _assists = value; _assists?.Save(); }
+        }
+
+        /// <summary>Working mirrors in the in-car view (one extra small render per frame).</summary>
+        public static bool Mirrors
+        {
+            get => PlayerPrefs.GetInt(MirrorsKey, 1) != 0;
+            set { PlayerPrefs.SetInt(MirrorsKey, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         /// <summary>240 = classic, 480 = sharp.</summary>

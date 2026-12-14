@@ -473,7 +473,7 @@ namespace GTR.Weather
             }
             Shader.SetGlobalVector(CameraVelocityId, _cameraVelocity);
 
-            if (_rainEffect != null) _rainEffect.Apply(_rain, _shelter, _wind * (0.5f + _rain), _look.RainColor);
+            if (_rainEffect != null) _rainEffect.Apply(_rain, _shelter, _wind * (0.5f + _rain), _look.RainColor, CarCockpit.AnyViewed);
             if (_spray != null)
             {
                 Color spray = _look.RainColor * 0.8f;

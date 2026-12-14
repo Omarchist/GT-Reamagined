@@ -785,11 +785,24 @@ class Cockpit:
             gauges=gauges,
             mirrorCentre=to_unity(self.mirror["centre"]), mirrorNormal=to_unity(self.mirror["normal"]),
             mirrorSize={"x": round(self.mirror["w"], 4), "y": round(self.mirror["h"], 4)},
+            doorMirrors=self._door_mirrors(),
             shiftLight=bool(I["shift_light"]),
             shiftLightCentre=to_unity(self.cframe(0.0, self.cl_y[1] - 0.010, 0.004)),
             shiftLightRpm=float(I["redline"]) - 300.0,
         )
         return data
+
+    def _door_mirrors(self):
+        """Door mirror glass, left then right, facing back towards the driver (Unity space)."""
+        m = getattr(self.cs, "door_mirror", None)
+        if not m:
+            return []
+        out = []
+        for side in (-1, 1):
+            c = m["centre"]
+            out.append(dict(centre=to_unity(V(side * c[0], c[1] - 0.002, c[2])), normal=to_unity(V(0, -1, 0)),
+                            size={"x": round(m["w"], 4), "y": round(m["h"], 4)}))
+        return out
 
 
 def _color(c):

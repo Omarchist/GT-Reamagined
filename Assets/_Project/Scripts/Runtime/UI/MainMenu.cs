@@ -334,7 +334,7 @@ namespace GTR.UI
             RetroUI.Label(RetroUI.Box(_optionsPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
                 "OPTIONS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 135f));
+            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 150f));
             RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
 
@@ -347,6 +347,7 @@ namespace GTR.UI
                 .AddOption("Stability control", () => OnOff(aids.stabilityControl), _ => { aids.stabilityControl = !aids.stabilityControl; Save(); })
                 .AddOption("Picture", () => GameSession.VerticalResolution >= 480 ? "Sharp (480)" : "Classic (240)",
                     _ => GameSession.VerticalResolution = GameSession.VerticalResolution >= 480 ? 240 : 480)
+                .AddOption("In-car mirrors", () => OnOff(GameSession.Mirrors), _ => GameSession.Mirrors = !GameSession.Mirrors)
                 .AddAction("Open photos folder", () => OpenFolder(PhotoMode.Folder))
                 .AddAction("Back", () => Show(MenuPage.Title));
 
