@@ -157,6 +157,14 @@ namespace GTR.EditorTools
                 Steps.Enqueue((0.2f, Finish));
                 return;
             }
+            if (only == "phase9")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                Phase9();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
             if (only == "cockpit")
             {
                 Steps.Enqueue((0.1f, SaveRaceSettings));
@@ -280,6 +288,88 @@ namespace GTR.EditorTools
             Cockpits();
             Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
+        }
+
+        /// <summary>
+        /// Phase 9 content: the options page, the four new cars on the turntable, each new track
+        /// layout from the chase camera (grid and racing), the new cars' cockpits, and the in-car
+        /// view in heavy rain (no rain inside the cabin) and at night on the banked oval.
+        /// </summary>
+        private static void Phase9()
+        {
+            string[] newCars = { "moriya_tsubame_mrt", "calvesi_fulmine_evo", "halden_regent_v8", "velloro_aurea_gtr" };
+            string[] newTracks = { "SaltwindBay_GP", "SaltwindBay_Harbour", "RedMesaSpeedway_Oval", "RedMesaSpeedway_Road Course" };
+
+            void Race(string scene, string car, TimeOfDay time, WeatherKind weather, bool cockpit)
+            {
+                Steps.Enqueue((0.1f, () =>
+                {
+                    CareerRun.Clear();
+                    GameSession.TimeOfDay = time;
+                    GameSession.Weather = weather;
+                    GameSession.ClockSpeedIndex = 0;
+                    GameSession.ChangingWeather = false;
+                    GameSession.Opponents = 7;
+                    GameSession.Laps = 2;
+                    GameSession.Difficulty = AIDifficulty.Hard;
+                    GameSession.Field = FieldChoice.Similar;
+                    GameSession.Grid = GridStart.Back;
+                    GameSession.SelectedCarId = car;
+                    GameSession.FromMenu = true;
+                    GameSession.Mode = RaceMode.QuickRace;
+                    SceneManager.LoadScene(scene);
+                }));
+                Steps.Enqueue((1.2f, () =>
+                {
+                    Session()?.Autopilot(AISkill.For(AIDifficulty.Hard));
+                    if (cockpit) UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>()?.SetMode(GTR.Cameras.ChaseCamera.Mode.Cockpit);
+                }));
+            }
+
+            Steps.Enqueue((0.2f, () => Page("options")));
+            Steps.Enqueue((0.4f, () => Capture("90_menu_options")));
+
+            CarCatalog catalog = CarCatalog.Load();
+            for (int i = 0; catalog != null && i < catalog.Cars.Count; i++)
+            {
+                if (catalog.Cars[i] == null || Array.IndexOf(newCars, catalog.Cars[i].id) < 0) continue;
+                int index = i;
+                Steps.Enqueue((0.1f, () => Page("cars", index)));
+                Steps.Enqueue((0.5f, () =>
+                {
+                    MainMenu m = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+                    if (m != null && m.Turntable != null) m.Turntable.rotation = Quaternion.Euler(0f, 215f, 0f);
+                    Capture($"91_car_{catalog.Cars[index].id}");
+                }));
+            }
+            Steps.Enqueue((0.1f, () => Page("tracks")));
+            Steps.Enqueue((0.4f, () => Capture("92_menu_tracks")));
+
+            for (int i = 0; i < newTracks.Length; i++)
+            {
+                int index = i;
+                string car = i == 2 ? "velloro_aurea_gtr" : newCars[i];
+                Race(newTracks[i], car, i == 1 ? TimeOfDay.Dusk : TimeOfDay.Day, WeatherKind.Dry, false);
+                Steps.Enqueue((0.4f, () => Capture($"93_track_{index + 1}_grid")));
+                Steps.Enqueue((14f, () => Capture($"93_track_{index + 1}_racing")));
+                Steps.Enqueue((10f, () => Capture($"93_track_{index + 1}_racing_b")));
+            }
+
+            for (int i = 0; i < newCars.Length; i++)
+            {
+                int index = i;
+                Race("SaltwindBay_Harbour", newCars[i], TimeOfDay.Day, WeatherKind.Dry, true);
+                Steps.Enqueue((9.5f, () => Capture($"94_cockpit_{newCars[index]}")));
+            }
+
+            Race("SaltwindBay_GP", CarCatalog.DefaultCarId, TimeOfDay.Day, WeatherKind.HeavyRain, true);
+            Steps.Enqueue((9f, () => Capture("95_cockpit_heavy_rain")));
+            Steps.Enqueue((0.1f, () => UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>()?.SetMode(GTR.Cameras.ChaseCamera.Mode.Chase)));
+            Steps.Enqueue((0.6f, () => Capture("95_chase_heavy_rain")));
+            Race("RedMesaSpeedway_Oval", "granville_rampart_v8", TimeOfDay.Night, WeatherKind.Dry, true);
+            Steps.Enqueue((12f, () => Capture("96_cockpit_oval_night")));
+            Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => { }));
         }
 
         private static RaceSession Session() => UnityEngine.Object.FindAnyObjectByType<RaceSession>();
