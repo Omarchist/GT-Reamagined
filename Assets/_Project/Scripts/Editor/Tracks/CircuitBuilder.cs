@@ -367,11 +367,12 @@ namespace GTR.EditorTools.Tracks
         }
 
         /// <summary>Closest point on any road (main or service) to a plan position.</summary>
-        private static RoadHit NearestRoad(Context ctx, float x, float z)
+        private static RoadHit NearestRoad(Context ctx, float x, float z, bool mainOnly = false)
         {
             var hit = new RoadHit { Distance = float.MaxValue, PortalDistance = float.MaxValue };
             foreach (var road in ctx.Roads)
             {
+                if (mainOnly && !road.Main) continue;
                 TrackPath path = road.Path;
                 int n = path.Count;
                 for (int i = 0; i < n; i++)
@@ -497,6 +498,14 @@ namespace GTR.EditorTools.Tracks
         private static float GroundHeight(Context ctx, float x, float z, out RoadHit hit)
         {
             hit = NearestRoad(ctx, x, z);
+            if (!hit.Main)
+            {
+                // Out to its barriers the ground belongs to the main road, even where a service road
+                // (another layout branching off) is nearer: a branch leaving a banked bend sits higher
+                // than the bend's inside edge and would push the ground up through the asphalt.
+                RoadHit main = NearestRoad(ctx, x, z, true);
+                if (main.Distance < BarrierOffset + 2f) hit = main;
+            }
             float natural = NaturalHeight(ctx, x, z, hit.Distance);
 
             float target, flat, blend;
