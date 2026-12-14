@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.IO;
 using GTR.AI;
 using GTR.Career;
 using GTR.Race;
 using GTR.Rendering;
+using GTR.Replays;
 using GTR.Vehicles;
 using GTR.Weather;
 using UnityEngine;
@@ -15,12 +17,12 @@ namespace GTR.UI
     /// Title screen, Career (pages built by <see cref="CareerMenu"/>), Sandbox mode select (Quick Race, Race Weekend, Time Trial,
     /// Free Run), car select (all roster cars on a turntable), track select, race setup (time of day
     /// and weather for every mode, plus the field for a quick race, and the session lengths for a
-    /// race weekend) and options.
+    /// race weekend), saved replays and options.
     /// The scene is built by GTR > Build Main Menu; the UI itself is built here in code.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
-        private enum MenuPage { Title, Modes, Cars, Tracks, RaceSetup, Options, Career }
+        private enum MenuPage { Title, Modes, Cars, Tracks, RaceSetup, Options, Career, Replays }
 
         [SerializeField] private Camera menuCamera;
         [SerializeField] private RetroCamera retroCamera;
@@ -49,6 +51,12 @@ namespace GTR.UI
         private RectTransform _prevArrow, _nextArrow;
         private CareerMenu _career;
 
+        private RectTransform _replaysPage, _replaysRows;
+        private MenuList _replaysMenu;
+        private Text _replaysInfo;
+        private List<ReplayData> _replayFiles = new List<ReplayData>();
+        private string _deleteArmed;
+
         private void Start()
         {
             GameSession.FromMenu = true;
@@ -68,10 +76,16 @@ namespace GTR.UI
             BuildTracks();
             BuildRaceSetup();
             BuildOptions();
+            BuildReplays();
             _career = new CareerMenu(this, _canvas, menuCamera);
 
-            // Back from a career race (or practice): straight to the career pages.
-            if (CareerRun.Active) OpenCareer();
+            // Back from a saved replay: the replays list. Back from a career race (or practice): the career pages.
+            if (ReplayRun.ReturnToList)
+            {
+                ReplayRun.ReturnToList = false;
+                OpenReplays();
+            }
+            else if (CareerRun.Active) OpenCareer();
             else Show(MenuPage.Title);
         }
 
@@ -91,16 +105,17 @@ namespace GTR.UI
                 "working title  ·  retro racing", 10, RetroUI.Ink, TextAnchor.UpperLeft);
 
             // Bottom right, so the car on the turntable stays in view.
-            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 96f));
+            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 113f));
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _titleMenu = new MenuList(list, menuCamera, 12, 17f)
                 .AddAction("Career", OpenCareer)
                 .AddAction("Sandbox", () => Show(MenuPage.Modes))
+                .AddAction("Replays", OpenReplays)
                 .AddAction("Options", () => Show(MenuPage.Options))
                 .AddAction("Quit", Quit);
 
-            Footer(_titlePage, "Career: level up, win prizes and gift cars     Sandbox: every car and track");
+            Footer(_titlePage, "Career: level up, win prizes and gift cars     Sandbox: every car and track     Replays: races you saved");
         }
 
         private void BuildModes()
@@ -319,7 +334,7 @@ namespace GTR.UI
             RetroUI.Label(RetroUI.Box(_optionsPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
                 "OPTIONS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 120f));
+            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 135f));
             RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
 
@@ -332,9 +347,114 @@ namespace GTR.UI
                 .AddOption("Stability control", () => OnOff(aids.stabilityControl), _ => { aids.stabilityControl = !aids.stabilityControl; Save(); })
                 .AddOption("Picture", () => GameSession.VerticalResolution >= 480 ? "Sharp (480)" : "Classic (240)",
                     _ => GameSession.VerticalResolution = GameSession.VerticalResolution >= 480 ? 240 : 480)
+                .AddAction("Open photos folder", () => OpenFolder(PhotoMode.Folder))
                 .AddAction("Back", () => Show(MenuPage.Title));
 
             Footer(_optionsPage, "< >  change     ESC  back");
+        }
+
+        private static void OpenFolder(string path)
+        {
+            try
+            {
+                Directory.CreateDirectory(path);
+                Application.OpenURL("file://" + path.Replace('\\', '/'));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"GTR: couldn't open {path}: {e.Message}");
+            }
+        }
+
+        // ------------------------------------------------------------ replays
+
+        private void BuildReplays()
+        {
+            _replaysPage = Page("Replays");
+            RetroUI.Label(RetroUI.Box(_replaysPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
+                "REPLAYS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Label(RetroUI.Box(_replaysPage, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(340f, 12f)),
+                "save one from a replay's menu (ESC while watching)", 9, RetroUI.Dim, TextAnchor.UpperLeft);
+
+            RectTransform panel = RetroUI.Box(_replaysPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(330f, 176f));
+            RetroUI.Panel(panel, SolidPanel);
+            _replaysRows = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 18f), new Vector2(-6f, -6f));
+            _replaysInfo = RetroUI.Label(RetroUI.Rect(panel, "Info", Vector2.zero, new Vector2(1f, 0f), new Vector2(10f, 4f), new Vector2(-6f, 16f)),
+                string.Empty, 8, RetroUI.Dim, TextAnchor.MiddleLeft);
+            _replaysMenu = new MenuList(_replaysRows, menuCamera, 9, 13f);
+
+            Footer(_replaysPage, "ENTER  watch     DEL / X  delete     ESC  back");
+        }
+
+        /// <summary>Lists the saved replays, newest first.</summary>
+        private void OpenReplays()
+        {
+            _replayFiles = ReplayData.List();
+            _deleteArmed = null;
+            for (int i = _replaysRows.childCount - 1; i >= 0; i--)
+            {
+                GameObject row = _replaysRows.GetChild(i).gameObject;
+                row.SetActive(false);
+                Destroy(row);
+            }
+            _replaysMenu = new MenuList(_replaysRows, menuCamera, 9, 13f) { MaxVisible = 11 };
+            foreach (ReplayData replay in _replayFiles)
+            {
+                ReplayData r = replay;
+                string when = r.Recorded.ToString("dd MMM HH:mm");
+                string label = $"{when}   {r.TrackName}  ·  {r.Title}  ·  {ReplayLength(r.Duration)}";
+                _replaysMenu.AddDynamicAction(() => _deleteArmed == r.FilePath ? "Press DEL / X again to delete" : label, () => WatchReplay(r));
+            }
+            if (_replayFiles.Count == 0) _replaysMenu.AddAction("No saved replays yet", null, () => false);
+            _replaysMenu.AddAction("Back", () => Show(MenuPage.Title));
+            _replaysMenu.SelectFirst();
+            _replaysInfo.text = _replayFiles.Count > 0 ? $"{_replayFiles.Count} saved  ·  {ReplayData.Folder}" : string.Empty;
+            Show(MenuPage.Replays);
+        }
+
+        private static string ReplayLength(float seconds)
+        {
+            int s = Mathf.Max(0, Mathf.RoundToInt(seconds));
+            return $"{s / 60}:{s % 60:00}";
+        }
+
+        private void WatchReplay(ReplayData header)
+        {
+            ReplayData data = ReplayData.Load(header.FilePath);
+            if (data == null || data.Count < 2)
+            {
+                _replaysInfo.text = "That replay couldn't be read.";
+                return;
+            }
+            if (!Application.CanStreamedLevelBeLoaded(data.TrackScene))
+            {
+                _replaysInfo.text = $"{data.TrackName} isn't in this build of the game.";
+                return;
+            }
+            ReplayRun.Pending = data;
+            SceneManager.LoadScene(data.TrackScene);
+        }
+
+        private void TickReplays()
+        {
+            _replaysMenu.Tick();
+            int selected = _replaysMenu.Selected;
+            bool delete = (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.deleteKey.wasPressedThisFrame)
+                          || (UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.buttonWest.wasPressedThisFrame);
+            if (delete && selected >= 0 && selected < _replayFiles.Count)
+            {
+                string path = _replayFiles[selected].FilePath;
+                if (_deleteArmed == path)
+                {
+                    ReplayData.Delete(path);
+                    OpenReplays();
+                    _replaysMenu.Selected = Mathf.Clamp(selected, 0, Mathf.Max(0, _replaysMenu.Count - 1));
+                    _replaysMenu.Refresh();
+                }
+                else _deleteArmed = path;
+            }
+            else if (_deleteArmed != null && (MenuInput.Up || MenuInput.Down)) _deleteArmed = null;
+            if (MenuInput.Back) Show(MenuPage.Title);
         }
 
         public static Text Footer(RectTransform page, string text)
@@ -377,6 +497,7 @@ namespace GTR.UI
                     Show(MenuPage.RaceSetup);
                     break;
                 case "options": Show(MenuPage.Options); break;
+                case "replays": OpenReplays(); break;
                 default: Show(MenuPage.Title); break;
             }
         }
@@ -436,6 +557,7 @@ namespace GTR.UI
             _trackPage.gameObject.SetActive(screen == MenuPage.Tracks);
             _setupPage.gameObject.SetActive(screen == MenuPage.RaceSetup);
             _optionsPage.gameObject.SetActive(screen == MenuPage.Options);
+            _replaysPage.gameObject.SetActive(screen == MenuPage.Replays);
             _career?.SetVisible(screen == MenuPage.Career);
 
             _trackHeading.text = $"SELECT TRACK  ·  {ModeName(GameSession.Mode)}";
@@ -458,6 +580,7 @@ namespace GTR.UI
             _driveMenu.Refresh();
             _weekendMenu.Refresh();
             _optionsMenu.Refresh();
+            _replaysMenu.Refresh();
         }
 
         private void Update()
@@ -490,6 +613,9 @@ namespace GTR.UI
                     break;
                 case MenuPage.Career:
                     _career.Tick();
+                    break;
+                case MenuPage.Replays:
+                    TickReplays();
                     break;
             }
         }

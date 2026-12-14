@@ -84,7 +84,7 @@ namespace GTR.Weather
             {
                 VehicleController car = cars[c].Car;
                 if (car == null || car.Body == null) continue;
-                Vector3 velocity = car.Body.linearVelocity;
+                Vector3 velocity = car.Velocity;
                 float speed = velocity.magnitude;
                 if (speed < 6f || (car.transform.position - camera).sqrMagnitude > MaxDistance * MaxDistance) { _carry[c] = 0f; continue; }
 

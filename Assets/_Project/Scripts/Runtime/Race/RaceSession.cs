@@ -4,6 +4,7 @@ using GTR.Cameras;
 using GTR.Career;
 using GTR.Input;
 using GTR.Rendering;
+using GTR.Replays;
 using GTR.Tracks;
 using GTR.UI;
 using GTR.Vehicles;
@@ -21,6 +22,9 @@ namespace GTR.Race
     /// (a race or weekend set up by <see cref="CareerRun"/>, paid out when the player finishes).
     /// Puts the player's chosen car on the track, wires up the camera, HUD and lap timer, and
     /// handles reset, camera changes, the pause menu and the results screen.
+    /// Every drive is recorded (<see cref="ReplayRecorder"/>) and can be watched from the pause
+    /// menu or the results (<see cref="ReplayPlayer"/>); photo mode opens from the pause menu.
+    /// A saved replay picked in the menu (<see cref="ReplayRun"/>) loads the track and plays it.
     /// The scene builders place one of these with a default car, so any track scene can be
     /// played straight from the editor (in Free Run).
     /// </summary>
@@ -62,6 +66,11 @@ namespace GTR.Race
         private CareerRewards _rewards;
         private int _resets;
 
+        private ReplayRecorder _recorder;
+        private ReplayPlayer _replay;
+        private PhotoMode _photo;
+        private int _inputBlockedFrame = -1;
+
         public VehicleController Car => _car;
         public RaceMode Mode => _mode;
         public RaceDirector Director => _director;
@@ -73,6 +82,11 @@ namespace GTR.Race
         /// <summary>Practice or qualifying of a race weekend (null otherwise).</summary>
         public SessionDirector Session => _session;
         public SessionResults SessionBoard => _sessionResults;
+        public ReplayRecorder Recorder => _recorder;
+        /// <summary>The replay being watched (null when none is open).</summary>
+        public ReplayPlayer Replay => _replay;
+        /// <summary>Photo mode from the pause menu (null when it isn't open).</summary>
+        public PhotoMode Photo => _photo;
         /// <summary>Against AI cars: a quick race, a career event or a race weekend (any session).</summary>
         public bool IsRace => _mode == RaceMode.QuickRace || _mode == RaceMode.Career || _mode == RaceMode.Weekend;
 
@@ -82,8 +96,19 @@ namespace GTR.Race
         {
             _camera = chaseCamera != null ? chaseCamera.GetComponent<Camera>() : Camera.main;
             if (retroCamera != null) retroCamera.VerticalResolution = GameSession.VerticalResolution;
-
             _track = FindAnyObjectByType<TrackInfo>();
+
+            if (ReplayRun.Pending != null)
+            {
+                StartSavedReplay();
+                return;
+            }
+            SetUp();
+            StartRecorder();
+        }
+
+        private void SetUp()
+        {
             _mode = GameSession.FromMenu ? GameSession.Mode : RaceMode.FreeRun;
             if (_mode == RaceMode.Career && CareerRun.Event == null) _mode = RaceMode.FreeRun;
             if (_mode == RaceMode.Weekend && !RaceWeekend.Active) _mode = RaceMode.FreeRun;
@@ -373,6 +398,7 @@ namespace GTR.Race
         private void ShowSessionResults()
         {
             if (_sessionResults != null || _session == null) return;
+            if (_replay != null || _photo != null) { Invoke(nameof(ShowSessionResults), 0.5f); return; }
             _hud.SetVisible(false);
             SessionKind next = RaceWeekend.NextSession(_plan, _sessionKind);
             string name = RaceWeekend.SessionName(next);
@@ -380,6 +406,7 @@ namespace GTR.Race
             {
                 ($"Continue to {name.Substring(0, 1)}{name.Substring(1).ToLowerInvariant()}", ContinueWeekend, null),
                 ($"Repeat {RaceWeekend.SessionName(_sessionKind).ToLowerInvariant()}", Restart, null),
+                ("Watch replay", WatchReplay, () => _recorder != null && _recorder.HasReplay),
                 (CareerRun.Active ? "Leave (back to career)" : "Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
             };
             _sessionResults = new GameObject("Session Results").AddComponent<SessionResults>();
@@ -431,22 +458,31 @@ namespace GTR.Race
         private void ShowResults()
         {
             if (_results != null || _director == null) return;
+            if (_replay != null || _photo != null) { Invoke(nameof(ShowResults), 0.5f); return; }
+            System.Func<bool> canWatch = () => _recorder != null && _recorder.HasReplay;
             _hud.SetVisible(false);
             _results = new GameObject("Results").AddComponent<RaceResults>();
             if (_reward != null)
                 _results.Build(_camera, _director, _track.DisplayName, new List<(string, System.Action, System.Func<bool>)>
                 {
                     ("Continue", ShowRewards, null),
+                    ("Watch replay", WatchReplay, canWatch),
                 });
             else if (_weekend)
                 _results.Build(_camera, _director, _track.DisplayName, new List<(string, System.Action, System.Func<bool>)>
                 {
                     ("Race again", Restart, null),
+                    ("Watch replay", WatchReplay, canWatch),
                     ("New weekend", NewWeekend, null),
                     ("Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
                 });
             else
-                _results.Build(_camera, _director, _track.DisplayName, Restart, ExitToMenu);
+                _results.Build(_camera, _director, _track.DisplayName, new List<(string, System.Action, System.Func<bool>)>
+                {
+                    ("Race again", Restart, null),
+                    ("Watch replay", WatchReplay, canWatch),
+                    ("Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
+                });
         }
 
         /// <summary>A Sandbox weekend again from its first session, with a new field.</summary>
@@ -529,6 +565,8 @@ namespace GTR.Race
         private void Update()
         {
             if (_car == null) return;
+            // A replay or photo mode has the controls; and the key that closed one shouldn't act here too.
+            if (_replay != null || _photo != null || Time.frameCount == _inputBlockedFrame) return;
 
             if (_rewards != null)
             {
@@ -587,7 +625,181 @@ namespace GTR.Race
             if (chaseCamera != null) chaseCamera.SnapToTarget();
         }
 
+        // ------------------------------------------------------------ replays and photos
+
+        /// <summary>Starts recording every car for the replay, with the race clock the overlay shows.</summary>
+        private void StartRecorder()
+        {
+            if (_car == null) return;
+            var data = new ReplayData
+            {
+                TrackScene = SceneManager.GetActiveScene().name,
+                TrackName = _track != null ? _track.DisplayName : SceneManager.GetActiveScene().name,
+                Title = ReplayTitle(),
+                TotalLaps = _director != null ? _director.TotalLaps : 0,
+                Clock = _director != null ? ReplayClock.Race : _session != null ? ReplayClock.TimeLeft : ReplayClock.Lap,
+            };
+            var entries = new List<ReplayRecorder.Entry>();
+            IReadOnlyList<RaceEntrant> entrants = _director != null ? _director.Entrants : _session != null ? _session.Entrants : null;
+            if (entrants != null)
+            {
+                foreach (RaceEntrant e in entrants)
+                {
+                    RaceEntrant entrant = e;
+                    entries.Add(new ReplayRecorder.Entry
+                    {
+                        Name = e.Name,
+                        Car = e.Car,
+                        IsPlayer = e.IsPlayer,
+                        Place = () => entrant.Position,
+                        Laps = () => entrant.Laps != null ? entrant.Laps.LapsCompleted : 0,
+                    });
+                }
+            }
+            else
+            {
+                entries.Add(new ReplayRecorder.Entry
+                {
+                    Name = "YOU",
+                    Car = _car,
+                    IsPlayer = true,
+                    Place = () => 1,
+                    Laps = () => _laps != null ? _laps.LapsCompleted : 0,
+                });
+            }
+
+            System.Func<float> clock;
+            if (_director != null) clock = () => _director.RaceTime;
+            else if (_session != null) clock = () => _session.TimeLeft;
+            else clock = () => _laps != null ? _laps.CurrentLapTime : 0f;
+
+            _recorder = gameObject.AddComponent<ReplayRecorder>();
+            _recorder.Begin(data, entries, _weather, clock);
+        }
+
+        private string ReplayTitle()
+        {
+            if (_event != null) return ModeLabel();
+            if (_weekend) return $"RACE WEEKEND  ·  {RaceWeekend.SessionName(_sessionKind)}";
+            switch (_mode)
+            {
+                case RaceMode.QuickRace: return "QUICK RACE";
+                case RaceMode.TimeTrial: return "TIME TRIAL";
+                default: return "FREE RUN";
+            }
+        }
+
+        /// <summary>
+        /// Watches the race so far (pause menu, results). The race stops while the replay is on and
+        /// carries on from the same moment afterwards; the screen it was opened from comes back.
+        /// </summary>
+        public void WatchReplay()
+        {
+            if (_replay != null || _photo != null || _recorder == null || !_recorder.HasReplay) return;
+            var hidden = new List<GameObject>();
+            void Hide(Component c)
+            {
+                if (c == null || !c.gameObject.activeSelf) return;
+                c.gameObject.SetActive(false);
+                hidden.Add(c.gameObject);
+            }
+            Hide(_pauseCanvas);
+            Hide(_results);
+            Hide(_sessionResults);
+            Hide(_rewards);
+            bool hudShown = _hud != null && _hud.Canvas != null && _hud.Canvas.enabled;
+            if (_hud != null) _hud.SetVisible(false);
+
+            var cars = new List<VehicleController>(_recorder.Cars);
+            _replay = ReplayPlayer.Open(_recorder.Data, cars, _camera, _track, _weather, true, () =>
+            {
+                _replay = null;
+                _inputBlockedFrame = Time.frameCount;
+                foreach (GameObject go in hidden) if (go != null) go.SetActive(true);
+                if (_hud != null) _hud.SetVisible(hudShown);
+                if (chaseCamera != null) chaseCamera.SnapToTarget();
+            });
+        }
+
+        /// <summary>Photo mode from the pause menu, on the player's car (the others can be picked too).</summary>
+        public void OpenPhotoMode()
+        {
+            if (_replay != null || _photo != null || _car == null || _camera == null) return;
+            bool pauseShown = _pauseCanvas != null && _pauseCanvas.gameObject.activeSelf;
+            bool hudShown = _hud != null && _hud.Canvas != null && _hud.Canvas.enabled;
+            if (_pauseCanvas != null) _pauseCanvas.gameObject.SetActive(false);
+            if (_hud != null) _hud.SetVisible(false);
+
+            var cars = new List<VehicleController> { _car };
+            foreach (VehicleController other in _field) if (other != null && other != _car) cars.Add(other);
+            _photo = PhotoMode.Open(_camera, cars, 0, () =>
+            {
+                _photo = null;
+                _inputBlockedFrame = Time.frameCount;
+                if (_pauseCanvas != null) _pauseCanvas.gameObject.SetActive(pauseShown);
+                if (_hud != null) _hud.SetVisible(hudShown);
+                if (chaseCamera != null) chaseCamera.SnapToTarget();
+            });
+        }
+
+        /// <summary>
+        /// A saved replay picked in the menu: the track with the replay's cars (no physics, no AI),
+        /// its time of day and weather, and the replay viewer. Leaving it goes back to the menu.
+        /// </summary>
+        private void StartSavedReplay()
+        {
+            ReplayData data = ReplayRun.Pending;
+            ReplayRun.Pending = null;
+            ReplayRun.ReturnToList = true;
+            _mode = RaceMode.FreeRun;
+
+            CarCatalog catalog = CarCatalog.Load();
+            CarSpec fallback = placedCar != null ? placedCar.Spec : catalog != null ? catalog.Find(CarCatalog.DefaultCarId) : null;
+            if (placedCar != null)
+            {
+                placedCar.gameObject.SetActive(false);
+                Destroy(placedCar.gameObject);
+            }
+
+            var cars = new List<VehicleController>();
+            var aids = new DrivingAssists { abs = true, tractionControl = true, stabilityControl = true, automaticGearbox = true };
+            for (int i = 0; i < data.Cars.Count; i++)
+            {
+                ReplayCar rc = data.Cars[i];
+                CarSpec spec = (catalog != null ? catalog.Find(rc.CarId) : null) ?? fallback;
+                if (spec == null) continue;
+                CarFrame first = rc.Frames.Count > 0 ? rc.Frames[0] : new CarFrame { Rotation = Quaternion.identity };
+                VehicleController car = CarFactory.Build(spec, first.Position, first.Rotation, false, aids);
+                car.name = rc.IsPlayer ? CarFactory.PlayerCarName : $"Replay {i} {spec.DisplayName}";
+                cars.Add(car);
+                _field.Add(car);
+            }
+            if (cars.Count == 0)
+            {
+                Debug.LogWarning("GTR: the replay's cars couldn't be built; back to the menu.");
+                ExitToMenu();
+                return;
+            }
+            _car = cars[Mathf.Clamp(data.PlayerIndex, 0, cars.Count - 1)];
+            if (chaseCamera != null) chaseCamera.Target = _car.transform;
+
+            _weather = FindAnyObjectByType<WeatherSystem>();
+            if (_weather == null) _weather = gameObject.AddComponent<WeatherSystem>();
+            WorldFrame start = data.Count > 0 ? data.World[0] : default;
+            _weather.Configure(TimeOfDay.Day, WeatherKind.Dry, 0f, false, 1);
+            _weather.ShowMoment(start.Hour, start.Cloud, start.Rain, start.Wetness);
+            _weather.Held = true;
+
+            _replay = ReplayPlayer.Open(data, cars, _camera, _track, _weather, false, ExitToMenu);
+        }
+
         // ------------------------------------------------------------ pause
+
+        /// <summary>Opens or closes the pause menu (automated screenshots).</summary>
+        public void Pause(bool paused)
+        {
+            if (_replay == null && _photo == null && _paused != paused) SetPaused(paused);
+        }
 
         private void SetPaused(bool paused)
         {
@@ -605,7 +817,7 @@ namespace GTR.Race
             Transform root = _pauseCanvas.transform;
             RetroUI.Panel(RetroUI.Rect(root, "Dim", Vector2.zero, Vector2.one), new Color(0f, 0f, 0f, 0.55f));
 
-            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 150f + (_ghost != null ? 14f : 0f) + (_session != null ? 14f : 0f)));
+            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 178f + (_ghost != null ? 14f : 0f) + (_session != null ? 14f : 0f)));
             panel.pivot = new Vector2(0.5f, 0.5f);
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -20f), new Vector2(0f, -4f)),
@@ -618,6 +830,9 @@ namespace GTR.Race
                 .AddAction(_session != null ? "Restart session" : "Restart", Restart);
             if (_session != null)
                 _pauseMenu.AddAction("End session", EndSession, () => _session.State != SessionDirector.Phase.Over);
+            _pauseMenu
+                .AddAction("Watch replay", WatchReplay, () => _recorder != null && _recorder.HasReplay)
+                .AddAction("Photo mode", OpenPhotoMode);
             _pauseMenu
                 .AddOption("Gearbox", () => aids.automaticGearbox ? "Auto" : "Manual", _ => { aids.automaticGearbox = !aids.automaticGearbox; SaveAssists(aids); })
                 .AddOption("ABS", () => OnOff(aids.abs), _ => { aids.abs = !aids.abs; SaveAssists(aids); })
@@ -652,6 +867,7 @@ namespace GTR.Race
         private void OnDestroy()
         {
             if (_paused) { Time.timeScale = 1f; AudioListener.pause = false; }
+            GameClock.Resume();
         }
     }
 }

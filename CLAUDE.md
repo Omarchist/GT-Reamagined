@@ -33,4 +33,9 @@
   `RaceDirector` from the grid qualifying set; each session is its own load of the track scene and `RaceWeekend`
   carries the field, times and weather between them. Career events pick a `WeekendFormat`. Check changes with
   `WeekendTests` (see `docs/WEEKEND.md`).
+- Replays and photo mode (`GTR.Replays`): `ReplayRecorder` records every drive (placed by `RaceSession`),
+  `ReplayPlayer` shows it (cars go kinematic via `VehicleController.BeginReplay`, weather via `WeatherSystem.Held`),
+  `ReplayCamera` places the TV cameras, `PhotoMode` frames and saves shots through `RetroCamera.Look`. Race timing
+  reads `GameClock.Now` (stops during a live replay), not `Time.time`. Check changes with `ReplayTests`
+  (see `docs/REPLAYS.md`).
 - Phases are in `docs/ROADMAP.md`.

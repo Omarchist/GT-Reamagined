@@ -81,6 +81,12 @@ namespace GTR.Weather
         public WeatherKind StartWeather { get; private set; }
         public SkyLook Look => _look;
 
+        /// <summary>
+        /// While a replay is shown the clock and the weather don't move on their own: the replay
+        /// shows the moment it recorded with <see cref="ShowMoment"/>. The clouds still drift.
+        /// </summary>
+        public bool Held { get; set; }
+
         /// <summary>Things worth telling the driver: "RAIN", "HEAVY RAIN", "RAIN EASING", "TRACK DRYING".</summary>
         public event Action<string> Announce;
 
@@ -139,6 +145,29 @@ namespace GTR.Weather
             TrackConditions.Rain = _rain;
             CarLamps.HeadlightLevel = HeadlightTarget(_atmosphere != null ? _atmosphere.Evaluate(_hour, _cloud, _rain).Darkness : 0f);
             _lastLabel = Label();
+            if (_configured) ApplyLook();
+        }
+
+        /// <summary>
+        /// Shows a recorded moment (replays): the clock, clouds, rain and water on the road. Use
+        /// with <see cref="Held"/>; <see cref="Capture"/>, <see cref="Hour"/> and
+        /// <see cref="Restore"/> bring back the live weather afterwards.
+        /// </summary>
+        public void ShowMoment(float hour, float cloud, float rain, float wetness)
+        {
+            _hour = Mathf.Repeat(hour, 24f);
+            _cloud = Mathf.Clamp01(cloud);
+            _rain = Mathf.Clamp01(rain);
+            TrackConditions.Wetness = Mathf.Clamp01(wetness);
+            TrackConditions.Rain = _rain;
+            _lastLabel = Label();
+            if (_configured) ApplyLook();
+        }
+
+        /// <summary>Puts the clock back (after a replay).</summary>
+        public void SetHour(float hour)
+        {
+            _hour = Mathf.Repeat(hour, 24f);
             if (_configured) ApplyLook();
         }
 
@@ -266,6 +295,12 @@ namespace GTR.Weather
             if (!_configured) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (Held)
+            {
+                _drift += dt * (0.004f + 0.01f * _cloud);
+                ApplyLook();
+                return;
+            }
 
             _hour = Mathf.Repeat(_hour + dt * timeScale / 3600f, 24f);
             _drift += dt * (0.004f + 0.01f * _cloud);

@@ -33,7 +33,7 @@ namespace GTR.Race
 
         /// <summary>Time source; editor tests that step physics by hand set their own.</summary>
         public Func<float> Clock { get; set; }
-        private float Now => Clock != null ? Clock() : Time.time;
+        private float Now => Clock != null ? Clock() : GameClock.Now;
 
         public int LapsCompleted { get; private set; }
         public float CurrentLapTime => _lapRunning ? Now - _lapStart : 0f;
