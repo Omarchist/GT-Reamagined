@@ -334,7 +334,7 @@ namespace GTR.UI
             RetroUI.Label(RetroUI.Box(_optionsPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
                 "OPTIONS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 150f));
+            RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 184f));
             RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
 
@@ -348,11 +348,16 @@ namespace GTR.UI
                 .AddOption("Picture", () => GameSession.VerticalResolution >= 480 ? "Sharp (480)" : "Classic (240)",
                     _ => GameSession.VerticalResolution = GameSession.VerticalResolution >= 480 ? 240 : 480)
                 .AddOption("In-car mirrors", () => OnOff(GameSession.Mirrors), _ => GameSession.Mirrors = !GameSession.Mirrors)
+                .AddOption("Music volume", () => Volume(GameSession.MusicVolume), d => GameSession.MusicVolume = Mathf.Clamp(GameSession.MusicVolume + d, 0, 10))
+                .AddOption("Sound volume", () => Volume(GameSession.EffectsVolume), d => GameSession.EffectsVolume = Mathf.Clamp(GameSession.EffectsVolume + d, 0, 10))
+                .AddOption("Music in races", () => OnOff(GameSession.RaceMusic), _ => GameSession.RaceMusic = !GameSession.RaceMusic)
                 .AddAction("Open photos folder", () => OpenFolder(PhotoMode.Folder))
                 .AddAction("Back", () => Show(MenuPage.Title));
 
             Footer(_optionsPage, "< >  change     ESC  back");
         }
+
+        private static string Volume(int v) => v == 0 ? "Off" : new string('|', v) + new string('.', 10 - v);
 
         private static void OpenFolder(string path)
         {

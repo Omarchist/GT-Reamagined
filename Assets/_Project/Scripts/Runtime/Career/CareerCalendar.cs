@@ -257,7 +257,7 @@ namespace GTR.Career
             {
                 Id = "coast_to_desert", Name = "Coast to Desert Cup", RegionId = "saltwind", Level = 8,
                 Difficulty = AIDifficulty.Hard, Rules = Max300, RoundPrize = 20000, RoundXp = 2000,
-                Bonus = new[] { 80000, 40000, 24000 }, GiftCarId = "hoshiro_raiden_rs",
+                Bonus = new[] { 80000, 40000, 24000 }, GiftCarId = "calvesi_fulmine_evo",
                 Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 4,
             }
             .Round(SaltwindHarbour, 4)
@@ -277,6 +277,7 @@ namespace GTR.Career
             new LevelReward { Level = 10, CarId = "hoshiro_raiden_rs" },
             new LevelReward { Level = 13, CarId = "tetsuda_kaze_gtt" },
             new LevelReward { Level = 16, CarId = "tetsuda_kaze_rc" },
+            new LevelReward { Level = 20, CarId = "velloro_aurea_gtr" },
         };
 
         /// <summary>Dealership: price and the level a car goes on sale. Unlisted cars get a price from their power.</summary>
@@ -292,6 +293,10 @@ namespace GTR.Career
             new CarDeal { CarId = "tetsuda_kaze_gtt", Price = 79000, Level = 6 },
             new CarDeal { CarId = "velloro_aurea_v12", Price = 260000, Level = 10 },
             new CarDeal { CarId = "tetsuda_kaze_rc", Price = 420000, Level = 12 },
+            new CarDeal { CarId = "moriya_tsubame_mrt", Price = 44000, Level = 4 },
+            new CarDeal { CarId = "calvesi_fulmine_evo", Price = 48000, Level = 4 },
+            new CarDeal { CarId = "halden_regent_v8", Price = 98000, Level = 7 },
+            new CarDeal { CarId = "velloro_aurea_gtr", Price = 560000, Level = 14 },
         };
 
         // ------------------------------------------------------------ lookups
