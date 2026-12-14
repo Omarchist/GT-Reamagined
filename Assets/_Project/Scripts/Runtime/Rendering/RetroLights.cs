@@ -79,8 +79,9 @@ namespace GTR.Rendering
                 Source s = Pending[Order[k]];
                 bool spot = s.SpotAngle > 0f;
                 float outer = spot ? Mathf.Cos(s.SpotAngle * Mathf.Deg2Rad) : PointLight;
-                // Soft edge: the outer fifth of the cone fades out.
-                float inner = spot ? Mathf.Cos(s.SpotAngle * 0.8f * Mathf.Deg2Rad) : 1f;
+                // Soft edge: the outer half of the cone fades out (the shader eases it), so beams
+                // land as soft pools rather than torch-on-a-wall discs.
+                float inner = spot ? Mathf.Cos(s.SpotAngle * 0.5f * Mathf.Deg2Rad) : 1f;
                 Vector3 dir = s.Direction.sqrMagnitude > 1e-6f ? s.Direction.normalized : Vector3.down;
                 Positions[k] = new Vector4(s.Position.x, s.Position.y, s.Position.z, 1f / (s.Range * s.Range));
                 Directions[k] = new Vector4(dir.x, dir.y, dir.z, outer);

@@ -44,7 +44,14 @@ float GTR_LightReach(int i, float3 positionWS, out float3 toLightDir)
     float reach = window * window;
     float4 dir = _GTR_LightDir[i];
     if (dir.w > -1.5)
-        reach *= saturate((dot(-toLightDir, dir.xyz) - dir.w) / _GTR_LightColor[i].a);
+    {
+        float edge = saturate((dot(-toLightDir, dir.xyz) - dir.w) / _GTR_LightColor[i].a);
+        reach *= edge * edge * (3.0 - 2.0 * edge);
+        // Spots fade in over the first fifth of their range, so a headlight doesn't blow out the
+        // back of a car a couple of metres ahead (a real beam spreads before it lands anyway).
+        float nearFade = saturate(sqrt(d2) * rsqrt(_GTR_LightPos[i].w) * 5.0);
+        reach *= nearFade * (0.35 + 0.65 * nearFade);
+    }
     return reach;
 }
 
