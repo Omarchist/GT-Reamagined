@@ -343,8 +343,10 @@ def build_car(spec, out_dir, blend_dir=None, tex_size=None):
     iimg, iglow = bake_texture(spec, InteriorPainter(spec, ck), iobjs, INTERIOR_TEX)
     itex_path = os.path.join(out_dir, car_id + "_Interior.png")
     iimage = save_png(iimg, itex_path, car_id + "_Interior")
+    # Dash-light mask at the atlas's own size: the dial numbers are a few texels wide, and
+    # shrinking the mask like the lamps' turned them into glowing blocks.
     iglow_path = os.path.join(out_dir, car_id + "_Interior_Glow.png")
-    save_png(np.clip(shrink_max(iglow, 4), 0.0, 1.0), iglow_path, car_id + "_Interior_Glow")
+    save_png(np.clip(iglow, 0.0, 1.0), iglow_path, car_id + "_Interior_Glow")
     imat = make_material(car_id + "_Interior", iimage, roughness=0.85, specular=0.1)
     join_into(geo["interior"], geo["gauges"])
     geo.pop("gauges")

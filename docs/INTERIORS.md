@@ -67,7 +67,8 @@ body is painted, from 3D positions: seat fabrics (`seat_pattern`: stripes, check
 confetti, race harness), door cards (seams, handle, speaker), vents, glovebox and maker's name,
 radio and heater controls, warning lamps, and the **dials**, drawn from the same gauge list
 the game uses for the needles (scale, numbers, red band, sweep angles). The dials get about six
-times the texels of the rest. `<id>_Interior_Glow.png` (256²) is the dash-light mask (red channel).
+times the texels of the rest. `<id>_Interior_Glow.png` (1024², the same size as the atlas so the dial numbers stay sharp) is the
+dash-light mask (red channel).
 
 Interior options live in each car's `interior=dict(...)` in `carlib/roster.py`; every option and
 its default is in `INTERIOR_DEFAULTS` in `carlib/interior.py`.

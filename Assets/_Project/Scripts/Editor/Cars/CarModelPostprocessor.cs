@@ -26,7 +26,7 @@ namespace GTR.EditorTools.Cars
         private const float CarAffineStrength = 0.5f;
 
         // Bump to re-run the import settings on every car asset.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         private const string InteriorSuffix = "_Interior";
 
@@ -176,7 +176,9 @@ namespace GTR.EditorTools.Cars
                 // A small mask: keep it exact, and keep far-away lamps lit (no mipmaps).
                 importer.mipmapEnabled = false;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.maxTextureSize = 256;
+                // The dash-light mask has the dial numbers in it, so it keeps the interior's size.
+                bool dash = assetPath.EndsWith(InteriorSuffix + "_Glow.png", System.StringComparison.OrdinalIgnoreCase);
+                importer.maxTextureSize = dash ? 1024 : 256;
             }
         }
     }

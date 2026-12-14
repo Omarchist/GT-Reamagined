@@ -358,10 +358,10 @@ namespace GTR.EditorTools
                 PhotoMode photo = Replay()?.Photo;
                 if (photo == null) return;
                 photo.Apply(new PhotoMode.Settings { style = PhotoMode.CameraStyle.Cockpit, help = false });
-                photo.SetCockpit(-48f, -14f, 66f);
+                photo.SetCockpit(-48f, 14f, 66f);   // pitch: positive looks down
             }));
             Steps.Enqueue((0.3f, () => Capture("84_photo_in_car_dash")));
-            Steps.Enqueue((0.1f, () => Replay()?.Photo?.SetCockpit(0f, -16f, 30f)));
+            Steps.Enqueue((0.1f, () => Replay()?.Photo?.SetCockpit(0f, 16f, 30f)));
             Steps.Enqueue((0.3f, () => Capture("85_photo_in_car_dials")));
             Steps.Enqueue((0.1f, () =>
             {
