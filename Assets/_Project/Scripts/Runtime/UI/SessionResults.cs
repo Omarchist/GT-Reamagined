@@ -28,11 +28,12 @@ namespace GTR.UI
             float menuHeight = 8f + 14f * actions.Count;
             float height = 56f + count * RowHeight + menuHeight;
             RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340f, height));
-            RetroUI.Panel(panel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
+            RetroUI.Frame(panel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
 
             bool qualifying = session.Kind == SessionKind.Qualifying;
             string title = qualifying ? "QUALIFYING  ·  STARTING GRID" : $"{RaceWeekend.SessionName(session.Kind)} RESULTS";
-            RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -20f), new Vector2(-10f, -4f)),
+            RetroUI.SpriteImage(RetroUI.Box(panel, "Stripes", new Vector2(0f, 1f), new Vector2(8f, -4f), new Vector2(26f, 16f)), RetroArt.Stripes, Color.white);
+            RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(38f, -20f), new Vector2(-10f, -4f)),
                 title, 14, RetroUI.Accent, TextAnchor.MiddleLeft);
             RetroUI.Label(RetroUI.Rect(panel, "Track", new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -20f), new Vector2(-10f, -4f)),
                 trackName, 8, RetroUI.Dim, TextAnchor.MiddleRight);
@@ -66,7 +67,11 @@ namespace GTR.UI
                     session.GapText(e),
                     e.Laps != null ? e.Laps.LapsCompleted.ToString() : "0",
                 };
-                for (int c = 0; c < columns.Length; c++) Cell(panel, $"R{r}C{c}", columns[c], y, cells[c], color);
+                if (r % 2 == 1)
+                    RetroUI.Panel(RetroUI.Rect(panel, $"Stripe{r}", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(6f, y - RowHeight), new Vector2(-6f, y)),
+                        new Color(1f, 1f, 1f, 0.04f));
+                for (int c = 0; c < columns.Length; c++)
+                    Cell(panel, $"R{r}C{c}", columns[c], y, cells[c], c == 0 && r < 3 && e.BestLap > 0f ? RetroArt.PlaceColor(r + 1) : color);
             }
 
             RectTransform list = RetroUI.Rect(panel, "Menu", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 4f), new Vector2(-12f, menuHeight - 4f));

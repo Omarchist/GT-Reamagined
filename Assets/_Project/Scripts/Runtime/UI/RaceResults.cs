@@ -41,10 +41,13 @@ namespace GTR.UI
             float menuHeight = 8f + 14f * actions.Count;
             float height = 44f + count * RowHeight + menuHeight;
             RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(330f, height));
-            RetroUI.Panel(panel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
+            RetroUI.Frame(panel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
 
-            RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -20f), new Vector2(-10f, -4f)),
+            RetroUI.SpriteImage(RetroUI.Box(panel, "Stripes", new Vector2(0f, 1f), new Vector2(8f, -4f), new Vector2(26f, 16f)), RetroArt.Stripes, Color.white);
+            RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(38f, -20f), new Vector2(-10f, -4f)),
                 "RACE RESULTS", 14, RetroUI.Accent, TextAnchor.MiddleLeft);
+            RetroUI.SpriteImage(RetroUI.Rect(panel, "Rule", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -24f), new Vector2(-8f, -23f)),
+                RetroArt.Band, RetroUI.Accent);
             RetroUI.Label(RetroUI.Rect(panel, "Track", new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -20f), new Vector2(-10f, -4f)),
                 $"{trackName}  ·  {race.TotalLaps} {(race.TotalLaps == 1 ? "lap" : "laps")}", 8, RetroUI.Dim, TextAnchor.MiddleRight);
 
@@ -57,6 +60,9 @@ namespace GTR.UI
             {
                 float y = -46f - r * RowHeight;
                 var cells = new Text[columns.Length];
+                if (r % 2 == 1)
+                    RetroUI.Panel(RetroUI.Rect(panel, $"Stripe{r}", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(6f, y - RowHeight), new Vector2(-6f, y)),
+                        new Color(1f, 1f, 1f, 0.04f));
                 for (int c = 0; c < columns.Length; c++) cells[c] = Cell(panel, $"R{r}C{c}", columns[c], y, string.Empty, RetroUI.Ink);
                 _rows.Add(cells);
             }
@@ -97,6 +103,7 @@ namespace GTR.UI
                 cells[4].text = LapTimer.Format(e.BestLap);
                 Color color = e.IsPlayer ? RetroUI.Accent : e.Finished ? RetroUI.Ink : RetroUI.Dim;
                 foreach (Text cell in cells) cell.color = color;
+                if (e.Position <= 3 && e.Finished) cells[0].color = RetroArt.PlaceColor(e.Position);
             }
         }
     }

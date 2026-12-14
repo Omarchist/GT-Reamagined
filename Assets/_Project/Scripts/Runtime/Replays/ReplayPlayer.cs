@@ -466,7 +466,7 @@ namespace GTR.Replays
 
             // Top right: REPLAY, camera and speed.
             RectTransform tag = RetroUI.Box(_overlay, "Tag", new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(120f, 28f));
-            RetroUI.Panel(tag, RetroUI.PanelColor);
+            RetroUI.Frame(tag, RetroUI.PanelColor);
             _tag = RetroUI.Label(RetroUI.Rect(tag, "Replay", new Vector2(0f, 0.5f), Vector2.one, new Vector2(6f, 0f), new Vector2(-6f, -1f)),
                 "REPLAY", 10, RetroUI.Red, TextAnchor.MiddleLeft);
             _mode = RetroUI.Label(RetroUI.Rect(tag, "Mode", new Vector2(0f, 0.5f), Vector2.one, new Vector2(6f, 0f), new Vector2(-6f, -1f)),
@@ -479,7 +479,7 @@ namespace GTR.Replays
             if (rows > 1)
             {
                 _tower = RetroUI.Box(_overlay, "Order", new Vector2(0f, 1f), new Vector2(8f, -8f), new Vector2(112f, 14f + rows * 10f));
-                RetroUI.Panel(_tower, RetroUI.PanelColor);
+                RetroUI.Frame(_tower, RetroUI.PanelColor);
                 RetroUI.Label(RetroUI.Rect(_tower, "Heading", new Vector2(0f, 1f), Vector2.one, new Vector2(6f, -12f), new Vector2(-6f, -2f)),
                     _data.Title ?? "RACE", 8, RetroUI.Accent, TextAnchor.MiddleLeft);
                 _rows = new Text[rows, 2];
@@ -496,7 +496,7 @@ namespace GTR.Replays
 
             // Bottom left: the car in focus.
             RectTransform caption = RetroUI.Box(_overlay, "Caption", new Vector2(0f, 0f), new Vector2(8f, 30f), new Vector2(190f, 30f));
-            RetroUI.Panel(caption, RetroUI.PanelColor);
+            RetroUI.Frame(caption, RetroUI.PanelColor);
             RectTransform placeBox = RetroUI.Rect(caption, "PlaceBox", Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(30f, 0f));
             RetroUI.Panel(placeBox, new Color(RetroUI.Accent.r, RetroUI.Accent.g, RetroUI.Accent.b, 0.9f));
             _place = RetroUI.Label(RetroUI.Rect(placeBox, "Place", Vector2.zero, Vector2.one), string.Empty, 14, new Color(0.05f, 0.05f, 0.08f), TextAnchor.MiddleCenter, false);
@@ -523,7 +523,7 @@ namespace GTR.Replays
             // The replay's menu.
             _menuPanel = RetroUI.Box(root, "Menu", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 150f));
             _menuPanel.pivot = new Vector2(0.5f, 0.5f);
-            RetroUI.Panel(_menuPanel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
+            RetroUI.Frame(_menuPanel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
             RetroUI.Label(RetroUI.Rect(_menuPanel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -20f), new Vector2(0f, -4f)),
                 "REPLAY", 14, RetroUI.Accent, TextAnchor.MiddleCenter);
             RectTransform list = RetroUI.Rect(_menuPanel, "List", Vector2.zero, Vector2.one, new Vector2(14f, 6f), new Vector2(-8f, -26f));

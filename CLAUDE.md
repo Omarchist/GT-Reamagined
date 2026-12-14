@@ -45,4 +45,6 @@
 - Sound and music (`GTR.Audio`) are synthesized in code at start-up: `CarAudio` on every car (from
   `CarSpec.cylinders/engineLayout/turbo`), `GameAudio` owns the listener, menu sounds and `MusicComposer`'s
   songs. No recorded samples. See `docs/AUDIO.md`. Phase 9 tracks/cars/menus are in `docs/CONTENT.md`.
+- HUD and menu graphics (icons, panels, rev dial, mini-map, key caps) are drawn in code by `GTR.UI.RetroArt` and
+  `RetroUI` helpers; no image files. Menu rows take icons via `MenuList.WithIcon`. See `docs/UI.md`.
 - Phases are in `docs/ROADMAP.md`.
