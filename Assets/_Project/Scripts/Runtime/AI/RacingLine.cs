@@ -120,7 +120,8 @@ namespace GTR.AI
             Vector3 right = Vector3.Lerp(Track.RightAt(i), Track.RightAt(j), t).normalized;
             float offset = Mathf.Lerp(Offset[i], Offset[j], t) + extraOffset;
             offset = Mathf.Clamp(offset, -Track.RoadHalfWidth + 1.2f, Track.RoadHalfWidth - 1.2f);
-            return centre + right * offset;
+            float bank = Mathf.Lerp(Track.BankAt(i), Track.BankAt(j), t);
+            return centre + right * offset + Vector3.up * (offset * bank);
         }
 
         // ------------------------------------------------------------ speed profile
@@ -148,12 +149,15 @@ namespace GTR.AI
             float vMax = spec.topSpeedKmh / 3.6f;
             float driveGrip = spec.layout == DriveLayout.AWD ? 0.9f : spec.layout == DriveLayout.FF ? spec.frontWeight * 0.95f : (1f - spec.frontWeight) * 1.05f;
 
-            // Corner limit: v² k = mu (g + downforce v²)
+            // Corner limit: v² k = mu (g + downforce v²) on the flat. On banking that raises the
+            // outside of the bend (slope t across the road) gravity helps: v² k (1 - mu t) = g (mu + t) + mu downforce v².
             for (int i = 0; i < n; i++)
             {
                 float k = Mathf.Abs(Curvature[i]);
-                float denominator = k - mu * downforce;
-                v[i] = denominator > 1e-5f ? Mathf.Min(vMax, Mathf.Sqrt(mu * Gravity / denominator)) : vMax;
+                float t = Mathf.Clamp(-Mathf.Sign(Curvature[i]) * Track.BankAt(i), -0.4f, 0.4f);
+                float denominator = k * (1f - mu * t) - mu * downforce;
+                float numerator = Gravity * (mu + t);
+                v[i] = denominator > 1e-5f && numerator > 0f ? Mathf.Min(vMax, Mathf.Sqrt(numerator / denominator)) : vMax;
             }
 
             // Acceleration pass (forwards, twice round so the start line joins up).

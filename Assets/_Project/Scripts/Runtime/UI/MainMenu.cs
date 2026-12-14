@@ -195,7 +195,7 @@ namespace GTR.UI
                     if (Application.CanStreamedLevelBeLoaded(entry.sceneName)) available.Add(entry);
 
             float height = 18f + 15f * (available.Count + 1);
-            RectTransform panel = RetroUI.Box(_trackPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(220f, height));
+            RectTransform panel = RetroUI.Box(_trackPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(250f, height));
             RetroUI.Panel(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _trackMenu = new MenuList(list, menuCamera, 11, 15f);

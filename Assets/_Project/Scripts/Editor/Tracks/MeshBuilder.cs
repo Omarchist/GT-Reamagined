@@ -146,8 +146,9 @@ namespace GTR.EditorTools.Tracks
                 Vector3 p = path.Points[i];
                 Vector3 r = path.Right[i];
                 float bend = path.Curvature[i];
-                Vector3 pa = p + r * InsideLimit(a.x, bend) + Vector3.up * a.y;
-                Vector3 pb = p + r * InsideLimit(b.x, bend) + Vector3.up * b.y;
+                float la = InsideLimit(a.x, bend), lb = InsideLimit(b.x, bend);
+                Vector3 pa = p + r * la + Vector3.up * (a.y + path.BankRise(i, la));
+                Vector3 pb = p + r * lb + Vector3.up * (b.y + path.BankRise(i, lb));
                 Vector3 n = Vector3.Cross(path.Forward[i], pb - pa).normalized;
                 float v = distance / vLength;
                 _vertices.Add(pa); _normals.Add(n); _uvs.Add(new Vector2(0f, v)); _colors.Add(color);

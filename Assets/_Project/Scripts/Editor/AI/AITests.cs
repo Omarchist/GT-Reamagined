@@ -119,10 +119,16 @@ namespace GTR.EditorTools.AI
                 }
                 report.AppendLine();
 
-                // 3. Full field from the grid.
-                report.AppendLine("3. Eight cars at Medium from the grid, Copperleaf Hills GP, 2 laps");
+                // 3. Full field from the grid: Copperleaf GP, and (full run) one layout of every other venue,
+                // including the banked oval.
+                var fieldScenes = new List<string> { gp };
+                if (!quick)
+                    foreach (string scene in scenes)
+                        if (scene.EndsWith("SaltwindBay_GP.unity") || scene.Contains("RedMesaSpeedway_")) fieldScenes.Add(scene);
+                foreach (string fieldScene in fieldScenes)
                 {
-                    TrackInfo track = OpenTrack(gp, out CarCatalog catalog);
+                    TrackInfo track = OpenTrack(fieldScene, out CarCatalog catalog);
+                    report.AppendLine($"3. Eight cars at Medium from the grid, {track.DisplayName}, 2 laps");
                     CarSpec player = catalog.Find(CarCatalog.DefaultCarId) ?? catalog.Cars[0];
                     var random = new System.Random(1998);
                     List<CarSpec> field = RaceDirector.PickField(catalog, player, FieldChoice.Similar, 8, track, random);
@@ -152,8 +158,8 @@ namespace GTR.EditorTools.AI
                         foreach (float t in r.LapTimes) { total += t; best = best <= 0f ? t : Mathf.Min(best, t); }
                         report.AppendLine($"{i + 1,3} {r.Car.Spec.DisplayName,-28} {r.Laps.LapsCompleted,4} {LapTimer.Format(total),9} {LapTimer.Format(best),9} {r.Offs,5} {r.Resets,6}");
                     }
+                    report.AppendLine();
                 }
-                report.AppendLine();
 
                 // 4. In the wet.
                 report.AppendLine("4. Default car at each difficulty on a soaked Copperleaf Hills GP (heavy rain, 2 laps)");
@@ -203,7 +209,7 @@ namespace GTR.EditorTools.AI
             string dir = CircuitBuilder.ScenesDir;
             if (!Directory.Exists(dir))
             {
-                CopperleafHills.BuildAll();
+                Circuits.BuildAll();
             }
             if (Directory.Exists(dir))
                 foreach (string file in Directory.GetFiles(dir, "*.unity")) scenes.Add(file.Replace('\\', '/'));

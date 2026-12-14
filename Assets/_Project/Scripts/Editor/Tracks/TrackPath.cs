@@ -15,6 +15,8 @@ namespace GTR.EditorTools.Tracks
         public Vector3[] Right;
         public float[] Distance;
         public float[] Curvature; // 1 / radius in metres, positive = turning right
+        /// <summary>Banking as the rise per metre to the right of the centreline (null = flat everywhere).</summary>
+        public float[] Bank;
         public float Length;
 
         public int Count => Points.Length;
@@ -37,6 +39,7 @@ namespace GTR.EditorTools.Tracks
             var rotated = new Vector3[Count];
             for (int i = 0; i < Count; i++) rotated[i] = Points[Wrap(start + i)];
             Points = rotated;
+            Bank = null;
             Recalculate();
         }
 
@@ -85,6 +88,9 @@ namespace GTR.EditorTools.Tracks
         }
 
         public static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>Height above the centreline of a point <paramref name="lateral"/> metres to the right at sample i.</summary>
+        public float BankRise(int i, float lateral) => Bank != null ? lateral * Bank[Wrap(i)] : 0f;
 
         // ------------------------------------------------------------ spline
 

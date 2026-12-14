@@ -19,8 +19,12 @@ namespace GTR.EditorTools.Tracks
         public readonly List<TunnelSpec> Tunnels = new List<TunnelSpec>();
         public readonly List<HillSpec> Hills = new List<HillSpec>();
         public readonly List<BuildingSpec> Buildings = new List<BuildingSpec>();
+        public readonly List<BankSpec> Banks = new List<BankSpec>();
 
         public Palette Colors = new Palette();
+        public SceneryMix Scenery = new SceneryMix();
+        /// <summary>Optional coastline: land north of it, sea south of it (null = inland venue).</summary>
+        public SeaSpec Sea;
 
         public LayoutSpec FindLayout(string name) => Layouts.Find(l => l.Name == name);
     }
@@ -39,15 +43,58 @@ namespace GTR.EditorTools.Tracks
         public Vector2 Exit;
     }
 
-    /// <summary>A smooth bump added to the natural terrain.</summary>
+    /// <summary>A smooth bump added to the natural terrain, or a flat-topped mesa with steep sides.</summary>
     internal struct HillSpec
     {
         public Vector2 Centre;
         public float Height;
         public float Radius;
+        public bool Mesa;
     }
 
-    internal enum BuildingKind { Box, Grandstand, House, Tower }
+    /// <summary>
+    /// Banking on the main road where it bends inside a ring round <see cref="Centre"/>: the outside of the
+    /// bend is raised, up to <see cref="Degrees"/> where the bend's radius is the ring's middle radius,
+    /// less in gentler parts. Plan units, like the rest of the spec.
+    /// </summary>
+    internal struct BankSpec
+    {
+        public Vector2 Centre;
+        public float InnerRadius;
+        public float OuterRadius;
+        public float Degrees;
+    }
+
+    /// <summary>
+    /// The coast: <see cref="Shore"/> runs west to east as (x = east, y = north, z = beach width) in plan
+    /// units; south of it the ground drops into the sea at <see cref="Level"/> metres. Where the beach
+    /// width is small the land ends in a cliff.
+    /// </summary>
+    internal sealed class SeaSpec
+    {
+        public float Level = 0f;
+        public Vector3[] Shore;
+        public Color Water = new Color(0.16f, 0.42f, 0.58f);
+        public Color Shallows = new Color(0.32f, 0.62f, 0.66f);
+    }
+
+    /// <summary>What grows on the venue: the share of each kind of tree and how thick the woods are.</summary>
+    internal sealed class SceneryMix
+    {
+        public float Deciduous = 0.82f;
+        public float Evergreen = 0.18f;
+        public float Palm;
+        public float UmbrellaPine;
+        public float Cactus;
+        public float Bush;
+        /// <summary>Forest noise below this grows nothing, above <see cref="WoodsFull"/> every spot is planted.</summary>
+        public float WoodsStart = 0.30f;
+        public float WoodsFull = 0.62f;
+        /// <summary>Rocks scattered on the ground (0 = none).</summary>
+        public float Rocks;
+    }
+
+    internal enum BuildingKind { Box, Grandstand, House, Tower, Lighthouse, WaterTower, Hangar }
 
     internal struct BuildingSpec
     {
@@ -85,5 +132,15 @@ namespace GTR.EditorTools.Tracks
         };
         public Color Evergreen = new Color(0.17f, 0.32f, 0.20f);
         public Color Trunk = new Color(0.30f, 0.22f, 0.16f);
+
+        // Verge texture (two greens for grass, two sands for a desert) and the newer scenery.
+        public Color VergeA = new Color(0.38f, 0.50f, 0.22f);
+        public Color VergeB = new Color(0.50f, 0.58f, 0.27f);
+        public Color Sand = new Color(0.86f, 0.78f, 0.58f);
+        public Color PalmLeaf = new Color(0.26f, 0.48f, 0.20f);
+        public Color PineCrown = new Color(0.20f, 0.36f, 0.20f);
+        public Color Cactus = new Color(0.30f, 0.46f, 0.26f);
+        public Color Bush = new Color(0.46f, 0.48f, 0.28f);
+        public Color Rock = new Color(0.62f, 0.38f, 0.26f);
     }
 }

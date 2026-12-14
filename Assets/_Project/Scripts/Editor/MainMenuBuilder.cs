@@ -40,29 +40,32 @@ namespace GTR.EditorTools
 
             // Rebuild every track scene so each has the current car rig and race session.
             TestSceneBuilder.Build();
-            CircuitSpec copperleaf = CopperleafHills.Create();
-            CircuitBuilder.BuildLayouts(copperleaf, null);
+            List<CircuitSpec> circuits = Circuits.All();
+            foreach (CircuitSpec circuit in circuits) CircuitBuilder.BuildLayouts(circuit, null);
 
-            List<TrackCatalog.Entry> tracks = BuildTrackCatalog(copperleaf);
+            List<TrackCatalog.Entry> tracks = BuildTrackCatalog(circuits);
             BuildScene();
             SetBuildScenes(tracks);
             AssetDatabase.SaveAssets();
             Debug.Log($"GTR: built {ScenePath} with {tracks.Count} tracks. Press Play to start from the menu.");
         }
 
-        private static List<TrackCatalog.Entry> BuildTrackCatalog(CircuitSpec copperleaf)
+        private static List<TrackCatalog.Entry> BuildTrackCatalog(List<CircuitSpec> circuits)
         {
             var entries = new List<TrackCatalog.Entry>();
-            foreach (LayoutSpec layout in copperleaf.Layouts)
+            foreach (CircuitSpec circuit in circuits)
             {
-                string path = CircuitBuilder.ScenePathFor(copperleaf, layout);
-                if (!File.Exists(path)) continue;
-                entries.Add(new TrackCatalog.Entry
+                foreach (LayoutSpec layout in circuit.Layouts)
                 {
-                    displayName = $"{copperleaf.TrackName} {layout.Name}",
-                    sceneName = Path.GetFileNameWithoutExtension(path),
-                    lengthKm = ReadLength(path),
-                });
+                    string path = CircuitBuilder.ScenePathFor(circuit, layout);
+                    if (!File.Exists(path)) continue;
+                    entries.Add(new TrackCatalog.Entry
+                    {
+                        displayName = $"{circuit.TrackName} {layout.Name}",
+                        sceneName = Path.GetFileNameWithoutExtension(path),
+                        lengthKm = ReadLength(path),
+                    });
+                }
             }
             if (File.Exists(TestScenePath))
                 entries.Add(new TrackCatalog.Entry { displayName = "Test Oval", sceneName = "TestTrack", lengthKm = ReadLength(TestScenePath) });
