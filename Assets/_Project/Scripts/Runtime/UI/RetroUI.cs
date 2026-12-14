@@ -165,6 +165,7 @@ namespace GTR.UI
             public Action<int> Change;
             public Func<bool> Enabled;
             public bool Heading;
+            public Func<bool> Shown;
             public Text Text;
             public RectTransform Rect;
         }
@@ -207,6 +208,13 @@ namespace GTR.UI
             return this;
         }
 
+        /// <summary>Shows the last row added only while <paramref name="shown"/> is true (hidden rows take no space).</summary>
+        public MenuList ShownWhen(Func<bool> shown)
+        {
+            if (_rows.Count > 0) _rows[_rows.Count - 1].Shown = shown;
+            return this;
+        }
+
         /// <summary>A heading row that can't be selected.</summary>
         public MenuList AddHeading(string label)
         {
@@ -229,7 +237,8 @@ namespace GTR.UI
             _rows.Add(row);
         }
 
-        private bool IsEnabled(Row row) => row.Enabled == null || row.Enabled();
+        private static bool IsShown(Row row) => row.Shown == null || row.Shown();
+        private bool IsEnabled(Row row) => IsShown(row) && (row.Enabled == null || row.Enabled());
 
         /// <summary>Call every frame while the menu is showing.</summary>
         public void Tick()
@@ -290,10 +299,17 @@ namespace GTR.UI
             }
             else _first = 0;
 
+            int hiddenAbove = 0;
             for (int i = 0; i < _rows.Count; i++)
             {
                 Row row = _rows[i];
-                int slot = i - _first;
+                if (!IsShown(row))
+                {
+                    if (row.Rect.gameObject.activeSelf) row.Rect.gameObject.SetActive(false);
+                    hiddenAbove++;
+                    continue;
+                }
+                int slot = i - _first - hiddenAbove;
                 bool visible = MaxVisible <= 0 || (slot >= 0 && slot < MaxVisible);
                 if (row.Rect.gameObject.activeSelf != visible) row.Rect.gameObject.SetActive(visible);
                 if (!visible) continue;

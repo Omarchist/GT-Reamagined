@@ -21,7 +21,7 @@ namespace GTR.UI
         private enum Page { Home, Starter, Events, Entry, Championships, Garage, Dealer, Practice, Retire }
 
         private static readonly Color SolidPanel = new Color(0.04f, 0.06f, 0.12f, 0.94f);
-        private const int ListRows = 13;
+        private const int ListRows = 12;
 
         /// <summary>One of the browse-a-car pages (first car, garage, dealership).</summary>
         private sealed class CarPage
@@ -206,9 +206,9 @@ namespace GTR.UI
                 string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
         /// <summary>A panel down the right-hand side for the selected entry's details.</summary>
-        private static Text DetailPanel(RectTransform page, float height = 192f)
+        private static Text DetailPanel(RectTransform page, float height = 172f)
         {
-            RectTransform panel = RetroUI.Box(page, "Detail", new Vector2(1f, 1f), new Vector2(-10f, -34f), new Vector2(178f, height));
+            RectTransform panel = RetroUI.Box(page, "Detail", new Vector2(1f, 1f), new Vector2(-10f, -44f), new Vector2(178f, height));
             RetroUI.Panel(panel, SolidPanel);
             Text text = RetroUI.Label(RetroUI.Rect(panel, "Text", Vector2.zero, Vector2.one, new Vector2(8f, 6f), new Vector2(-6f, -6f)),
                 string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);
@@ -221,7 +221,7 @@ namespace GTR.UI
         private MenuList ListPanel(RectTransform page, float width = 214f)
         {
             float height = 14f + 13f * ListRows;
-            RectTransform panel = RetroUI.Box(page, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(width, height));
+            RectTransform panel = RetroUI.Box(page, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(width, height));
             RetroUI.Panel(panel, SolidPanel);
             RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(8f, 6f), new Vector2(-6f, -8f));
             return new MenuList(rows, _camera, 9, 13f) { MaxVisible = ListRows };
@@ -235,7 +235,8 @@ namespace GTR.UI
             Heading(_homePage, "CAREER");
             _homeSub = Sub(_homePage);
 
-            RectTransform card = RetroUI.Box(_homePage, "Driver", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(200f, 66f));
+            // Top right, clear of the car on the turntable (left of centre).
+            RectTransform card = RetroUI.Box(_homePage, "Driver", new Vector2(1f, 1f), new Vector2(-18f, -10f), new Vector2(200f, 66f));
             RetroUI.Panel(card, RetroUI.PanelColor);
             _homeLevel = RetroUI.Label(RetroUI.Rect(card, "Level", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -20f), new Vector2(-8f, -4f)),
                 string.Empty, 13, RetroUI.Accent, TextAnchor.UpperLeft);
@@ -275,7 +276,7 @@ namespace GTR.UI
             CareerProfile p = Profile;
             if (p == null) { ShowStarter(); return; }
 
-            _homeSub.text = $"{p.stats.races} races  ·  {p.stats.wins} wins  ·  {p.stats.podiums} podiums  ·  {p.garage.Count} cars";
+            _homeSub.text = $"{p.stats.races} races  ·  {p.stats.wins} wins  ·  {p.garage.Count} cars";
             _homeLevel.text = $"LEVEL {p.level}";
             _homeCredits.text = CareerProgress.Credits(p.credits);
             _homeXpFill.anchorMax = new Vector2(CareerProgress.LevelProgress(p.xp), 1f);
@@ -560,7 +561,7 @@ namespace GTR.UI
             _entryMenu = new MenuList(rows, _camera, 10, 14f)
                 .AddOption("Car", () => _entryCars.Count > 0 ? _entryCars[_entryCarIndex].DisplayName : "none eligible", ChangeEntryCar)
                 .AddDynamicAction(StartLabel, StartEntry, null, () => _entryCars.Count > 0)
-                .AddAction("Give up championship", GiveUp, () => ChampInProgress() != null)
+                .AddAction("Give up championship", GiveUp).ShownWhen(() => ChampInProgress() != null)
                 .AddAction("Back", BackFromEntry);
 
             _entryCarInfo = new CarInfoPanel(_entryPage, true);
@@ -842,7 +843,7 @@ namespace GTR.UI
         private void ShowStarter()
         {
             Show(Page.Starter);
-            _starter.Sub.text = "Yours to keep. Win prize money, level up for gift cars, buy the rest.";
+            _starter.Sub.text = "A free car to start your career.";
             _starter.Index = Mathf.Clamp(_starter.Index, 0, Mathf.Max(0, _starterCars.Count - 1));
             RefreshStarter();
         }
