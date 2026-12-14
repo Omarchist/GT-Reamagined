@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: moriya_tsubame_mrt
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: moriya_tsubame_mrt
+  manufacturer: Moriya
+  modelName: Tsubame MR-T
+  year: 1991
+  carClass: Sports coupe
+  layout: 2
+  description: Small mid-engined turbo coupe. Turns in like a go-kart and snaps if you lift mid-corner.
+  model: {fileID: 919132149155446097, guid: f64c42ca76eb0b12d8885dfdd4e45322, type: 3}
+  massKg: 1180
+  frontWeight: 0.43
+  centreOfMassHeight: 0.43
+  peakPowerPS: 225
+  peakPowerRpm: 6000
+  peakTorqueRpm: 3600
+  torqueRise: 1.3
+  idleRpm: 850
+  redlineRpm: 7200
+  engineInertia: 0.12
+  cylinders: 4
+  engineLayout: 0
+  turbo: 1
+  gearRatios:
+  - 3.23
+  - 1.9
+  - 1.31
+  - 1.03
+  - 0.82
+  reverseRatio: 3.3
+  finalDrive: 3.5803835
+  shiftTime: 0.22
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0.3
+  topSpeedKmh: 245
+  dragArea: 0.6682928
+  downforceArea: 0
+  aeroBalanceFront: 0.45
+  tyreGrip: 1.05
+  wheelRadius: 0.3
+  brakeStrengthG: 1.3
+  brakeBiasFront: 0.6
+  suspensionFrequency: 1.9
+  dampingRatio: 0.42
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.6
+  antiRollRear: 0.5
+  maxSteerAngle: 34
+  steerHalfSpeedKmh: 115

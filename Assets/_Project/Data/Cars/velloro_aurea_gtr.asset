@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ba9646008f90f2b70ed48a347f0b2, type: 3}
+  m_Name: velloro_aurea_gtr
+  m_EditorClassIdentifier: GTR.Runtime::GTR.Vehicles.CarSpec
+  id: velloro_aurea_gtr
+  manufacturer: Velloro
+  modelName: Aurea GTR
+  year: 1995
+  carClass: GT race car
+  layout: 2
+  description: The Aurea built for 24-hour races. Huge wing, slicks and a V12 that never stops howling.
+  model: {fileID: 919132149155446097, guid: f78f97c5f59ee95018ca838e74914120, type: 3}
+  massKg: 1100
+  frontWeight: 0.41
+  centreOfMassHeight: 0.38
+  peakPowerPS: 620
+  peakPowerRpm: 7600
+  peakTorqueRpm: 5800
+  torqueRise: 1.15
+  idleRpm: 1200
+  redlineRpm: 8400
+  engineInertia: 0.08
+  cylinders: 12
+  engineLayout: 1
+  turbo: 0
+  gearRatios:
+  - 2.7
+  - 2
+  - 1.58
+  - 1.3
+  - 1.1
+  - 0.95
+  reverseRatio: 3.3
+  finalDrive: 3.3175218
+  shiftTime: 0.1
+  drivetrainEfficiency: 0.85
+  awdFrontSplit: 0.4
+  lsdLock: 0.6
+  topSpeedKmh: 318
+  dragArea: 0.8010413
+  downforceArea: 1.6
+  aeroBalanceFront: 0.4
+  tyreGrip: 1.4
+  wheelRadius: 0.33
+  brakeStrengthG: 1.85
+  brakeBiasFront: 0.58
+  suspensionFrequency: 2.9
+  dampingRatio: 0.5
+  bumpTravel: 0.1
+  droopTravel: 0.12
+  antiRollFront: 0.9
+  antiRollRear: 0.65
+  maxSteerAngle: 28
+  steerHalfSpeedKmh: 140
