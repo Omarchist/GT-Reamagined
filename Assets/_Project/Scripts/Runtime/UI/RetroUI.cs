@@ -94,6 +94,103 @@ namespace GTR.UI
             return image;
         }
 
+        /// <summary>
+        /// A styled panel: a top-lit gradient fill in <paramref name="color"/> with a bevelled edge
+        /// (dark outline, light top and left, shaded bottom and right). Returns the fill.
+        /// </summary>
+        public static Image Frame(RectTransform rect, Color color)
+        {
+            Image fill = Panel(rect, new Color(Mathf.Min(1f, color.r * 1.7f), Mathf.Min(1f, color.g * 1.7f), Mathf.Min(1f, color.b * 1.7f), color.a));
+            fill.sprite = RetroArt.Gradient;
+            fill.type = Image.Type.Simple;
+            RectTransform edgeRect = Rect(rect, "Edge", Vector2.zero, Vector2.one);
+            edgeRect.SetAsFirstSibling();
+            Image edge = SpriteImage(edgeRect, RetroArt.Frame, Color.white);
+            edge.type = Image.Type.Sliced;
+            edge.fillCenter = false;
+            return fill;
+        }
+
+        /// <summary>An image showing a sprite, tinted <paramref name="color"/>.</summary>
+        public static Image SpriteImage(RectTransform rect, Sprite sprite, Color color)
+        {
+            Image image = Panel(rect, color);
+            image.sprite = sprite;
+            return image;
+        }
+
+        /// <summary>A pixel icon at its natural size (times <paramref name="scale"/>), placed like <see cref="Box"/>.</summary>
+        public static Image Icon(Transform parent, RetroIcon icon, Vector2 anchor, Vector2 position, Color color, float scale = 1f)
+        {
+            Sprite sprite = RetroArt.Icon(icon);
+            Vector2 size = sprite != null ? sprite.rect.size * scale : Vector2.one * 14f * scale;
+            Image image = SpriteImage(Box(parent, "Icon " + icon, anchor, position, size), sprite, color);
+            image.enabled = sprite != null;
+            return image;
+        }
+
+        /// <summary>Swaps an icon image's picture, keeping it at natural size times <paramref name="scale"/>.</summary>
+        public static void SetIcon(Image image, RetroIcon icon, float scale = 1f)
+        {
+            if (image == null) return;
+            Sprite sprite = RetroArt.Icon(icon);
+            image.enabled = sprite != null;
+            if (sprite == null || image.sprite == sprite) return;
+            image.sprite = sprite;
+            image.rectTransform.sizeDelta = sprite.rect.size * scale;
+        }
+
+        /// <summary>A rounded badge (sliced lozenge) in <paramref name="color"/>.</summary>
+        public static Image Pill(RectTransform rect, Color color)
+        {
+            Image image = SpriteImage(rect, RetroArt.Pill, color);
+            image.type = Image.Type.Sliced;
+            return image;
+        }
+
+        /// <summary>Splits a bar into segments: tiles a gap every 6 pixels over the whole rect.</summary>
+        public static Image SegmentOverlay(RectTransform bar)
+        {
+            RectTransform rect = Rect(bar, "Segments", Vector2.zero, Vector2.one);
+            Image image = SpriteImage(rect, RetroArt.Segments, Color.white);
+            image.type = Image.Type.Tiled;
+            return image;
+        }
+
+        /// <summary>
+        /// A page title: a dark band fading to the right with a gold underline, the racing-stripe
+        /// motif, then the text. Takes the place of a 16-pixel heading at (14, -10).
+        /// </summary>
+        public static Text Heading(RectTransform page, string text, float width = 300f)
+        {
+            RectTransform band = Box(page, "Heading Band", new Vector2(0f, 1f), new Vector2(0f, -6f), new Vector2(width, 21f));
+            SpriteImage(band, RetroArt.Fade, new Color(0.02f, 0.04f, 0.12f, 0.85f)).type = Image.Type.Simple;
+            RectTransform line = Box(page, "Heading Line", new Vector2(0f, 1f), new Vector2(0f, -27f), new Vector2(width, 1f));
+            SpriteImage(line, RetroArt.Fade, Accent);
+            RectTransform stripes = Box(page, "Stripes", new Vector2(0f, 1f), new Vector2(8f, -9f), new Vector2(26f, 16f));
+            SpriteImage(stripes, RetroArt.Stripes, Color.white);
+            return Label(Box(page, "Heading", new Vector2(0f, 1f), new Vector2(38f, -10f), new Vector2(width, 16f)),
+                text, 14, Accent, TextAnchor.UpperLeft);
+        }
+
+        /// <summary>
+        /// The control hints along the bottom of a page, drawn as key caps: "ENTER  choose     ESC  back"
+        /// (hints split by five spaces, key and action by two). Returns the text, which can be changed later.
+        /// </summary>
+        public static Text Footer(RectTransform page, string text)
+        {
+            RectTransform bar = Rect(page, "Footer Bar", Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 18f));
+            Panel(bar, new Color(0.01f, 0.02f, 0.06f, 0.82f));
+            RectTransform line = Rect(bar, "Line", new Vector2(0f, 1f), Vector2.one, Vector2.zero, new Vector2(0f, 1f));
+            SpriteImage(line, RetroArt.Band, Accent * new Color(1f, 1f, 1f, 0.8f));
+            Text source = Label(Box(page, "Footer", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(400f, 12f)),
+                text, 8, Dim, TextAnchor.LowerCenter);
+            source.enabled = false;
+            RectTransform hints = Box(bar, "Hints", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 12f));
+            source.gameObject.AddComponent<FooterHints>().Init(source, hints);
+            return source;
+        }
+
         public static Text Label(RectTransform rect, string text, int size, Color color, TextAnchor alignment, bool shadow = true)
         {
             var label = rect.gameObject.AddComponent<Text>();
@@ -179,9 +276,14 @@ namespace GTR.UI
     /// <summary>
     /// A vertical list of menu rows. Rows either run an action or cycle a value with left/right.
     /// Works with keyboard, gamepad and mouse. Set <see cref="MaxVisible"/> to scroll a long list.
+    /// The selected row gets a gold highlight bar and pointer; rows can carry an icon
+    /// (<see cref="WithIcon(RetroIcon, Color?)"/>), and option values sit on the right between arrows.
     /// </summary>
     public class MenuList
     {
+        private const float ArrowSpace = 9f;
+        private const float IconSpace = 16f;
+
         private class Row
         {
             public string Label;
@@ -195,6 +297,10 @@ namespace GTR.UI
             public Func<bool> Shown;
             public Text Text;
             public RectTransform Rect;
+            public Image Highlight, Pointer, Icon, Scroll, ValueLeft, ValueRight, Rule;
+            public Text ValueText;
+            public Func<RetroIcon> IconOf;
+            public Func<Color> IconColor;
         }
 
         private readonly RectTransform _root;
@@ -242,6 +348,29 @@ namespace GTR.UI
             return this;
         }
 
+        /// <summary>Puts an icon in front of the last row added (white unless a colour is given).</summary>
+        public MenuList WithIcon(RetroIcon icon, Color? color = null)
+        {
+            Color c = color ?? RetroUI.Ink;
+            return WithIcon(() => icon, () => c);
+        }
+
+        /// <summary>An icon in front of the last row added that can change with the row (e.g. a status: trophy, lock, star).</summary>
+        public MenuList WithIcon(Func<RetroIcon> icon, Func<Color> color)
+        {
+            if (_rows.Count == 0) return this;
+            Row row = _rows[_rows.Count - 1];
+            row.IconOf = icon;
+            row.IconColor = color;
+            if (row.Icon == null)
+            {
+                row.Icon = RetroUI.Icon(row.Rect, RetroIcon.None, new Vector2(0f, 0.5f), new Vector2(ArrowSpace, 0f), Color.white);
+                row.Icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                row.Text.rectTransform.offsetMin = new Vector2(ArrowSpace + IconSpace, 0f);
+            }
+            return this;
+        }
+
         /// <summary>A heading row that can't be selected.</summary>
         public MenuList AddHeading(string label)
         {
@@ -260,7 +389,36 @@ namespace GTR.UI
             int index = _rows.Count;
             row.Rect = RetroUI.Rect(_root, row.Label, new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(0f, -(index + 1) * _rowHeight), new Vector2(0f, -index * _rowHeight));
-            row.Text = RetroUI.Label(row.Rect, row.Label, _fontSize, RetroUI.Ink, TextAnchor.MiddleLeft);
+
+            // Highlight bar behind the selected row: gold fading out to the right.
+            RectTransform bar = RetroUI.Rect(row.Rect, "Highlight", Vector2.zero, Vector2.one, new Vector2(-4f, 1f), new Vector2(2f, -1f));
+            row.Highlight = RetroUI.SpriteImage(bar, RetroArt.Fade, new Color(RetroUI.Accent.r, RetroUI.Accent.g * 0.8f, 0.05f, 0.42f));
+            row.Highlight.enabled = false;
+
+            row.Pointer = RetroUI.Icon(row.Rect, RetroIcon.ArrowRight, new Vector2(0f, 0.5f), new Vector2(0f, 0f), RetroUI.Accent);
+            row.Pointer.rectTransform.pivot = new Vector2(0f, 0.5f);
+            row.Pointer.enabled = false;
+
+            RectTransform textRect = RetroUI.Rect(row.Rect, "Text", Vector2.zero, Vector2.one, new Vector2(ArrowSpace, 0f), Vector2.zero);
+            row.Text = RetroUI.Label(textRect, row.Label, _fontSize, RetroUI.Ink, TextAnchor.MiddleLeft);
+
+            if (row.Value != null)
+            {
+                RectTransform valueRect = RetroUI.Rect(row.Rect, "Value", Vector2.zero, Vector2.one, new Vector2(ArrowSpace, 0f), new Vector2(-10f, 0f));
+                row.ValueText = RetroUI.Label(valueRect, string.Empty, _fontSize, RetroUI.Ink, TextAnchor.MiddleRight);
+                row.ValueRight = RetroUI.Icon(row.Rect, RetroIcon.ArrowRight, new Vector2(1f, 0.5f), new Vector2(-2f, 0f), RetroUI.Accent);
+                row.ValueLeft = RetroUI.Icon(row.Rect, RetroIcon.ArrowLeft, new Vector2(1f, 0.5f), new Vector2(-40f, 0f), RetroUI.Accent);
+            }
+
+            if (row.Heading)
+            {
+                RectTransform rule = RetroUI.Rect(row.Rect, "Rule", Vector2.zero, new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(0f, 2f));
+                row.Rule = RetroUI.SpriteImage(rule, RetroArt.Fade, RetroUI.Accent * new Color(1f, 1f, 1f, 0.7f));
+                textRect.offsetMin = Vector2.zero;
+            }
+
+            row.Scroll = RetroUI.Icon(row.Rect, RetroIcon.ArrowDown, new Vector2(1f, 0.5f), new Vector2(row.Value != null ? -60f : -2f, 0f), RetroUI.Dim);
+            row.Scroll.enabled = false;
             _rows.Add(row);
         }
 
@@ -353,20 +511,45 @@ namespace GTR.UI
 
                 bool selected = i == Selected;
                 string label = row.DynamicLabel != null ? row.DynamicLabel() : row.Label;
-                string value = row.Value != null ? $"   < {row.Value()} >" : string.Empty;
                 if (row.Heading)
                 {
                     row.Text.text = label;
                     row.Text.color = RetroUI.Accent * new Color(1f, 1f, 1f, 0.85f);
                     continue;
                 }
-                row.Text.text = (selected ? "> " : "  ") + label + value;
-                if (MaxVisible > 0 && ((slot == 0 && _first > 0) || (slot == MaxVisible - 1 && i < _rows.Count - 1)))
-                    row.Text.text += slot == 0 ? "   ^" : "   v";
+
+                bool enabled = IsEnabled(row);
                 bool muted = row.Muted != null && row.Muted();
-                row.Text.color = !IsEnabled(row) || (muted && !selected) ? RetroUI.Dim
+                Color color = !enabled || (muted && !selected) ? RetroUI.Dim
                     : selected ? (muted ? Color.Lerp(RetroUI.Accent, RetroUI.Dim, 0.5f) : RetroUI.Accent)
                     : RetroUI.Ink;
+                row.Text.text = label;
+                row.Text.color = color;
+                row.Highlight.enabled = selected && enabled;
+                row.Pointer.enabled = selected && enabled;
+
+                if (row.Icon != null)
+                {
+                    RetroUI.SetIcon(row.Icon, row.IconOf != null ? row.IconOf() : RetroIcon.None);
+                    Color tint = row.IconColor != null ? row.IconColor() : RetroUI.Ink;
+                    if (!enabled || (muted && !selected)) tint = Color.Lerp(tint, RetroUI.Dim, 0.6f) * new Color(1f, 1f, 1f, 0.8f);
+                    row.Icon.color = tint;
+                }
+
+                if (row.ValueText != null)
+                {
+                    string value = row.Value();
+                    row.ValueText.text = value;
+                    row.ValueText.color = selected ? RetroUI.Ink : RetroUI.Dim;
+                    float width = row.ValueText.preferredWidth;
+                    row.ValueLeft.rectTransform.anchoredPosition = new Vector2(-14f - width, 0f);
+                    row.ValueLeft.enabled = selected;
+                    row.ValueRight.enabled = selected;
+                }
+
+                bool more = MaxVisible > 0 && ((slot == 0 && _first > 0) || (slot == MaxVisible - 1 && i < _rows.Count - 1));
+                row.Scroll.enabled = more;
+                if (more) RetroUI.SetIcon(row.Scroll, slot == 0 ? RetroIcon.ArrowUp : RetroIcon.ArrowDown);
             }
         }
     }

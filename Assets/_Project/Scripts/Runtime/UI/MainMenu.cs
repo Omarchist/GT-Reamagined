@@ -47,6 +47,8 @@ namespace GTR.UI
         private RectTransform _setupPanel, _drivePanel, _weekendPanel;
         private Text _trackHeading, _setupHeading, _setupTrack;
         private TrackCatalog.Entry _pendingTrack;
+        private Image _previewTime, _previewWeather;
+        private Text _previewTimeLabel, _previewWeatherLabel, _trackMapLength;
 
         private int _carIndex;
         private GameObject _carModel;
@@ -104,21 +106,28 @@ namespace GTR.UI
         private void BuildTitle()
         {
             _titlePage = Page("Title");
-            RectTransform heading = RetroUI.Box(_titlePage, "Logo", new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(300f, 40f));
+            // Logo: the racing stripes at double size, the name, and a gold rule under it.
+            RectTransform plate = RetroUI.Box(_titlePage, "Logo Plate", new Vector2(0f, 1f), new Vector2(0f, -10f), new Vector2(330f, 54f));
+            RetroUI.SpriteImage(plate, RetroArt.Fade, new Color(0.02f, 0.04f, 0.12f, 0.88f));
+            RetroUI.SpriteImage(RetroUI.Box(_titlePage, "Logo Stripes", new Vector2(0f, 1f), new Vector2(12f, -16f), new Vector2(52f, 32f)),
+                RetroArt.Stripes, Color.white);
+            RectTransform heading = RetroUI.Box(_titlePage, "Logo", new Vector2(0f, 1f), new Vector2(70f, -15f), new Vector2(300f, 40f));
             RetroUI.Label(heading, "REAMAGINED", 30, RetroUI.Accent, TextAnchor.UpperLeft);
-            RetroUI.Label(RetroUI.Box(_titlePage, "Sub", new Vector2(0f, 1f), new Vector2(20f, -52f), new Vector2(300f, 12f)),
-                "working title  ·  retro racing", 10, RetroUI.Ink, TextAnchor.UpperLeft);
+            RetroUI.SpriteImage(RetroUI.Box(_titlePage, "Logo Rule", new Vector2(0f, 1f), new Vector2(12f, -50f), new Vector2(300f, 2f)),
+                RetroArt.Fade, RetroUI.Accent);
+            RetroUI.Label(RetroUI.Box(_titlePage, "Sub", new Vector2(0f, 1f), new Vector2(72f, -53f), new Vector2(300f, 12f)),
+                "working title  ·  retro racing", 9, RetroUI.Ink, TextAnchor.UpperLeft);
 
             // Bottom right, so the car on the turntable stays in view.
-            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 113f));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RectTransform panel = RetroUI.Box(_titlePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(166f, 113f));
+            RetroUI.Frame(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _titleMenu = new MenuList(list, menuCamera, 12, 17f)
-                .AddAction("Career", OpenCareer)
-                .AddAction("Sandbox", () => Show(MenuPage.Modes))
-                .AddAction("Replays", OpenReplays)
-                .AddAction("Options", () => Show(MenuPage.Options))
-                .AddAction("Quit", Quit);
+                .AddAction("Career", OpenCareer).WithIcon(RetroIcon.Trophy, RetroArt.Gold)
+                .AddAction("Sandbox", () => Show(MenuPage.Modes)).WithIcon(RetroIcon.Cone, RetroArt.Orange)
+                .AddAction("Replays", OpenReplays).WithIcon(RetroIcon.Film)
+                .AddAction("Options", () => Show(MenuPage.Options)).WithIcon(RetroIcon.Cog, RetroUI.Dim)
+                .AddAction("Quit", Quit).WithIcon(RetroIcon.Power, RetroUI.Red);
 
             Footer(_titlePage, "Career: level up, win prizes and gift cars     Sandbox: every car and track     Replays: races you saved");
         }
@@ -126,20 +135,19 @@ namespace GTR.UI
         private void BuildModes()
         {
             _modePage = Page("Modes");
-            RetroUI.Label(RetroUI.Box(_modePage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
-                "SANDBOX", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Heading(_modePage, "SANDBOX");
             RetroUI.Label(RetroUI.Box(_modePage, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
                 "every car and track, no strings attached", 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_modePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 114f));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RectTransform panel = RetroUI.Box(_modePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(166f, 114f));
+            RetroUI.Frame(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _modeMenu = new MenuList(list, menuCamera, 12, 17f)
-                .AddAction("Quick Race", () => PickMode(RaceMode.QuickRace))
-                .AddAction("Race Weekend", () => PickMode(RaceMode.Weekend))
-                .AddAction("Time Trial", () => PickMode(RaceMode.TimeTrial))
-                .AddAction("Free Run", () => PickMode(RaceMode.FreeRun))
-                .AddAction("Back", () => Show(MenuPage.Title));
+                .AddAction("Quick Race", () => PickMode(RaceMode.QuickRace)).WithIcon(RetroIcon.Flag)
+                .AddAction("Race Weekend", () => PickMode(RaceMode.Weekend)).WithIcon(RetroIcon.Calendar, RetroArt.Silver)
+                .AddAction("Time Trial", () => PickMode(RaceMode.TimeTrial)).WithIcon(RetroIcon.Stopwatch, RetroUI.Green)
+                .AddAction("Free Run", () => PickMode(RaceMode.FreeRun)).WithIcon(RetroIcon.Road, RetroUI.Dim)
+                .AddAction("Back", () => Show(MenuPage.Title)).WithIcon(RetroIcon.Back, RetroUI.Dim);
             _modeMenu.Selected = GameSession.Mode == RaceMode.FreeRun ? 3
                 : GameSession.Mode == RaceMode.TimeTrial ? 2
                 : GameSession.Mode == RaceMode.Weekend ? 1
@@ -170,8 +178,7 @@ namespace GTR.UI
         private void BuildCars()
         {
             _carPage = Page("Cars");
-            RetroUI.Label(RetroUI.Box(_carPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
-                "SELECT CAR", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Heading(_carPage, "SELECT CAR");
             _carCounter = RetroUI.Label(RetroUI.Box(_carPage, "Counter", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(200f, 12f)),
                 string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
@@ -179,11 +186,11 @@ namespace GTR.UI
 
             _prevArrow = RetroUI.Box(_carPage, "Prev", new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(18f, 28f));
             _prevArrow.pivot = new Vector2(0f, 0.5f);
-            RetroUI.Label(_prevArrow, "<", 22, RetroUI.Ink, TextAnchor.MiddleCenter);
+            RetroUI.Icon(_prevArrow, RetroIcon.ArrowLeft, new Vector2(0.5f, 0.5f), Vector2.zero, RetroUI.Accent, 2f);
             // Just left of the info panel (160 wide, 10 from the right edge).
             _nextArrow = RetroUI.Box(_carPage, "Next", new Vector2(1f, 0.5f), new Vector2(-174f, 0f), new Vector2(18f, 28f));
             _nextArrow.pivot = new Vector2(1f, 0.5f);
-            RetroUI.Label(_nextArrow, ">", 22, RetroUI.Ink, TextAnchor.MiddleCenter);
+            RetroUI.Icon(_nextArrow, RetroIcon.ArrowRight, new Vector2(0.5f, 0.5f), Vector2.zero, RetroUI.Accent, 2f);
 
             _carHint = Footer(_carPage, "< >  change car     ENTER  choose     ESC  back");
         }
@@ -191,8 +198,7 @@ namespace GTR.UI
         private void BuildTracks()
         {
             _trackPage = Page("Tracks");
-            _trackHeading = RetroUI.Label(RetroUI.Box(_trackPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(300f, 16f)),
-                "SELECT TRACK", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            _trackHeading = RetroUI.Heading(_trackPage, "SELECT TRACK");
 
             List<TrackCatalog.Entry> available = new List<TrackCatalog.Entry>();
             if (_tracks != null)
@@ -201,7 +207,7 @@ namespace GTR.UI
 
             float height = 18f + 15f * (available.Count + 1);
             RectTransform panel = RetroUI.Box(_trackPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(250f, height));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _trackMenu = new MenuList(list, menuCamera, 11, 15f);
             foreach (TrackCatalog.Entry entry in available)
@@ -219,14 +225,17 @@ namespace GTR.UI
             _trackList = available;
 
             // Track map of the highlighted layout, on the right.
-            RectTransform mapBox = RetroUI.Box(_trackPage, "Map", new Vector2(1f, 1f), new Vector2(-14f, -34f), new Vector2(118f, 132f));
+            RectTransform mapBox = RetroUI.Box(_trackPage, "Map", new Vector2(1f, 1f), new Vector2(-14f, -34f), new Vector2(118f, 146f));
             mapBox.pivot = new Vector2(1f, 1f);
-            RetroUI.Panel(mapBox, SolidPanel);
-            RectTransform mapRect = RetroUI.Rect(mapBox, "Outline", Vector2.zero, Vector2.one, new Vector2(7f, 20f), new Vector2(-7f, -7f));
+            RetroUI.Frame(mapBox, SolidPanel);
+            RectTransform mapRect = RetroUI.Rect(mapBox, "Outline", Vector2.zero, Vector2.one, new Vector2(7f, 34f), new Vector2(-7f, -7f));
             _trackMap = mapRect.gameObject.AddComponent<RawImage>();
             _trackMap.raycastTarget = false;
-            _trackMapLabel = RetroUI.Label(RetroUI.Rect(mapBox, "Caption", Vector2.zero, new Vector2(1f, 0f), new Vector2(6f, 4f), new Vector2(-6f, 18f)),
-                string.Empty, 8, RetroUI.Dim, TextAnchor.MiddleCenter);
+            _trackMapLabel = RetroUI.Label(RetroUI.Rect(mapBox, "Caption", Vector2.zero, new Vector2(1f, 0f), new Vector2(6f, 18f), new Vector2(-6f, 32f)),
+                string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleCenter);
+            RetroUI.Icon(mapBox, RetroIcon.Flag, new Vector2(0f, 0f), new Vector2(30f, 4f), RetroUI.Ink);
+            _trackMapLength = RetroUI.Label(RetroUI.Rect(mapBox, "Length", Vector2.zero, new Vector2(1f, 0f), new Vector2(48f, 3f), new Vector2(-6f, 17f)),
+                string.Empty, 8, RetroUI.Accent, TextAnchor.MiddleLeft);
             _trackMapShown = -2;
 
             Footer(_trackPage, "ENTER  choose     ESC  back");
@@ -242,43 +251,12 @@ namespace GTR.UI
             Vector2[] outline = entry != null ? entry.outline : null;
             _trackMap.enabled = outline != null && outline.Length > 3;
             _trackMapLabel.text = entry != null ? entry.displayName.ToUpperInvariant() : string.Empty;
+            _trackMapLength.text = entry != null && entry.lengthKm > 0f ? $"{entry.lengthKm:0.00} km" : string.Empty;
             if (!_trackMap.enabled) return;
 
             const int size = 104;
-            if (_trackMapTexture == null)
-            {
-                _trackMapTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                _trackMap.texture = _trackMapTexture;
-            }
-            var pixels = new Color32[size * size];
-            Color32 road = new Color32(235, 235, 225, 255), shade = new Color32(20, 26, 40, 255), start = new Color32(255, 200, 40, 255);
-            void Plot(int x, int y, Color32 c, int r)
-            {
-                for (int dy = -r; dy <= r; dy++)
-                    for (int dx = -r; dx <= r; dx++)
-                    {
-                        int px = x + dx, py = y + dy;
-                        if (px >= 0 && py >= 0 && px < size && py < size) pixels[py * size + px] = c;
-                    }
-            }
-            void Line(Vector2 a, Vector2 b, Color32 c, int r)
-            {
-                Vector2 pa = a * (size - 9) + Vector2.one * 4f, pb = b * (size - 9) + Vector2.one * 4f;
-                int steps = Mathf.CeilToInt(Vector2.Distance(pa, pb)) + 1;
-                for (int s = 0; s <= steps; s++)
-                {
-                    Vector2 p = Vector2.Lerp(pa, pb, s / (float)steps);
-                    Plot(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y), c, r);
-                }
-            }
-            // A dark outline under a light road line, then the start/finish marker.
-            for (int pass = 0; pass < 2; pass++)
-                for (int i = 0; i < outline.Length; i++)
-                    Line(outline[i], outline[(i + 1) % outline.Length], pass == 0 ? shade : road, pass == 0 ? 2 : 1);
-            Vector2 s0 = outline[0] * (size - 9) + Vector2.one * 4f;
-            Plot(Mathf.RoundToInt(s0.x), Mathf.RoundToInt(s0.y), start, 2);
-            _trackMapTexture.SetPixels32(pixels);
-            _trackMapTexture.Apply(false);
+            _trackMapTexture = RetroArt.TrackMap(outline, size, _trackMapTexture);
+            _trackMap.texture = _trackMapTexture;
         }
 
         private void PickTrack(TrackCatalog.Entry track)
@@ -291,58 +269,71 @@ namespace GTR.UI
         private void BuildRaceSetup()
         {
             _setupPage = Page("Race Setup");
-            _setupHeading = RetroUI.Label(RetroUI.Box(_setupPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
-                "QUICK RACE", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            _setupHeading = RetroUI.Heading(_setupPage, "QUICK RACE");
             _setupTrack = RetroUI.Label(RetroUI.Box(_setupPage, "Track", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
                 string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
             // Quick race: the field, then the conditions.
             _setupPanel = RetroUI.Box(_setupPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 157f));
-            RetroUI.Panel(_setupPanel, SolidPanel);
+            RetroUI.Frame(_setupPanel, SolidPanel);
             RectTransform list = RetroUI.Rect(_setupPanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _setupMenu = new MenuList(list, menuCamera, 10, 13f)
                 .AddOption("Opponents", () => GameSession.Opponents.ToString(),
-                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents))
+                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents)).WithIcon(RetroIcon.Helmet, RetroUI.Red)
                 .AddOption("Laps", () => GameSession.Laps.ToString(),
-                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps))
+                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps)).WithIcon(RetroIcon.Flag)
                 .AddOption("AI difficulty", () => AISkill.Label(GameSession.Difficulty),
-                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3))
+                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3)).WithIcon(RetroIcon.Star, RetroArt.Gold)
                 .AddOption("Opponent cars", () => FieldName(GameSession.Field),
-                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2))
+                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2)).WithIcon(RetroIcon.Car, RetroArt.Silver)
                 .AddOption("Start from", () => GridName(GameSession.Grid),
-                    d => GameSession.Grid = (GridStart)Wrap((int)GameSession.Grid + d, 0, 2));
+                    d => GameSession.Grid = (GridStart)Wrap((int)GameSession.Grid + d, 0, 2)).WithIcon(RetroIcon.Road, RetroUI.Dim);
             AddConditions(_setupMenu)
-                .AddAction("Start race", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
-                .AddAction("Back", () => Show(MenuPage.Tracks));
+                .AddAction("Start race", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); }).WithIcon(RetroIcon.Flag, RetroUI.Green)
+                .AddAction("Back", () => Show(MenuPage.Tracks)).WithIcon(RetroIcon.Back, RetroUI.Dim);
 
             // Race weekend: the sessions, the race and its field, then the conditions.
             _weekendPanel = RetroUI.Box(_setupPage, "Weekend", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 164f));
-            RetroUI.Panel(_weekendPanel, SolidPanel);
+            RetroUI.Frame(_weekendPanel, SolidPanel);
             RectTransform weekendRows = RetroUI.Rect(_weekendPanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _weekendMenu = new MenuList(weekendRows, menuCamera, 10, 12.5f)
                 .AddOption("Practice", () => Minutes(GameSession.PracticeMinutes),
-                    d => GameSession.PracticeMinutes = GameSession.StepChoice(RaceWeekend.PracticeChoices, GameSession.PracticeMinutes, d))
+                    d => GameSession.PracticeMinutes = GameSession.StepChoice(RaceWeekend.PracticeChoices, GameSession.PracticeMinutes, d)).WithIcon(RetroIcon.Wheel)
                 .AddOption("Qualifying", () => Minutes(GameSession.QualifyingMinutes),
-                    d => GameSession.QualifyingMinutes = GameSession.StepChoice(RaceWeekend.QualifyingChoices, GameSession.QualifyingMinutes, d))
+                    d => GameSession.QualifyingMinutes = GameSession.StepChoice(RaceWeekend.QualifyingChoices, GameSession.QualifyingMinutes, d)).WithIcon(RetroIcon.Stopwatch, RetroUI.Green)
                 .AddOption("Race laps", () => GameSession.Laps.ToString(),
-                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps))
+                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps)).WithIcon(RetroIcon.Flag)
                 .AddOption("Opponents", () => GameSession.Opponents.ToString(),
-                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents))
+                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents)).WithIcon(RetroIcon.Helmet, RetroUI.Red)
                 .AddOption("AI difficulty", () => AISkill.Label(GameSession.Difficulty),
-                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3))
+                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3)).WithIcon(RetroIcon.Star, RetroArt.Gold)
                 .AddOption("Opponent cars", () => FieldName(GameSession.Field),
-                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2));
+                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2)).WithIcon(RetroIcon.Car, RetroArt.Silver);
             AddConditions(_weekendMenu)
-                .AddAction("Start weekend", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
-                .AddAction("Back", () => Show(MenuPage.Tracks));
+                .AddAction("Start weekend", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); }).WithIcon(RetroIcon.Flag, RetroUI.Green)
+                .AddAction("Back", () => Show(MenuPage.Tracks)).WithIcon(RetroIcon.Back, RetroUI.Dim);
 
             // Time Trial and Free Run: just the conditions.
             _drivePanel = RetroUI.Box(_setupPage, "Conditions", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 104f));
-            RetroUI.Panel(_drivePanel, SolidPanel);
+            RetroUI.Frame(_drivePanel, SolidPanel);
             RectTransform rows = RetroUI.Rect(_drivePanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
             _driveMenu = AddConditions(new MenuList(rows, menuCamera, 11, 15f))
-                .AddAction("Start", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
-                .AddAction("Back", () => Show(MenuPage.Tracks));
+                .AddAction("Start", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); }).WithIcon(RetroIcon.Flag, RetroUI.Green)
+                .AddAction("Back", () => Show(MenuPage.Tracks)).WithIcon(RetroIcon.Back, RetroUI.Dim);
+
+            // Conditions preview on the right: big sky and weather pictures for the choices on the left.
+            RectTransform preview = RetroUI.Box(_setupPage, "Preview", new Vector2(1f, 1f), new Vector2(-14f, -44f), new Vector2(132f, 88f));
+            RetroUI.Frame(preview, SolidPanel);
+            RetroUI.Label(RetroUI.Rect(preview, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -15f), new Vector2(-6f, -3f)),
+                "CONDITIONS", 8, RetroUI.Accent, TextAnchor.MiddleLeft);
+            _previewTime = RetroUI.Icon(preview, RetroIcon.Sun, new Vector2(0.27f, 0.58f), Vector2.zero, Color.white, 3f);
+            _previewTime.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            _previewWeather = RetroUI.Icon(preview, RetroIcon.Cloud, new Vector2(0.73f, 0.58f), Vector2.zero, Color.white, 3f);
+            _previewWeather.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            _previewTimeLabel = RetroUI.Label(RetroUI.Rect(preview, "Time", Vector2.zero, new Vector2(0.5f, 0f), new Vector2(2f, 4f), new Vector2(0f, 16f)),
+                string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleCenter);
+            _previewWeatherLabel = RetroUI.Label(RetroUI.Rect(preview, "Weather", new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(0f, 4f), new Vector2(-2f, 16f)),
+                string.Empty, 8, RetroUI.Ink, TextAnchor.MiddleCenter);
 
             Footer(_setupPage, "< >  change     ENTER  start     ESC  back");
         }
@@ -352,12 +343,32 @@ namespace GTR.UI
             return menu
                 .AddOption("Time of day", () => WeatherSystem.Name(GameSession.TimeOfDay),
                     d => GameSession.TimeOfDay = (TimeOfDay)Wrap((int)GameSession.TimeOfDay + d, 0, (int)TimeOfDay.Random))
+                .WithIcon(() => RetroArt.TimeIcon(GameSession.TimeOfDay), () => RetroArt.TimeColor(RetroArt.TimeIcon(GameSession.TimeOfDay)))
                 .AddOption("Weather", () => WeatherSystem.Name(GameSession.Weather),
                     d => GameSession.Weather = (WeatherKind)Wrap((int)GameSession.Weather + d, 0, (int)WeatherKind.Random))
+                .WithIcon(() => GameSession.Weather == WeatherKind.Dry ? RetroIcon.Sun : RetroArt.WeatherIcon(GameSession.Weather),
+                    () => GameSession.Weather == WeatherKind.Dry ? RetroArt.Gold : RetroArt.WeatherColor(GameSession.Weather))
                 .AddOption("Time passing", () => GameSession.ClockSpeedIndex == 0 ? "Off" : $"{GameSession.ClockSpeed:0}x",
                     d => GameSession.ClockSpeedIndex = Wrap(GameSession.ClockSpeedIndex + d, 0, GameSession.ClockSpeeds.Length - 1))
+                .WithIcon(RetroIcon.Stopwatch, RetroUI.Dim)
                 .AddOption("Changing weather", () => GameSession.ChangingWeather ? "On" : "Off",
-                    _ => GameSession.ChangingWeather = !GameSession.ChangingWeather);
+                    _ => GameSession.ChangingWeather = !GameSession.ChangingWeather)
+                .WithIcon(RetroIcon.Cloud, RetroUI.Dim);
+        }
+
+        private void UpdatePreview()
+        {
+            if (_previewTime == null) return;
+            RetroIcon sky = RetroArt.TimeIcon(GameSession.TimeOfDay);
+            RetroUI.SetIcon(_previewTime, sky, 3f);
+            _previewTime.color = RetroArt.TimeColor(sky);
+            WeatherKind kind = GameSession.Weather;
+            RetroUI.SetIcon(_previewWeather, kind == WeatherKind.Dry ? RetroIcon.Sun : RetroArt.WeatherIcon(kind), 3f);
+            _previewWeather.color = kind == WeatherKind.Dry ? RetroArt.Gold : RetroArt.WeatherColor(kind);
+            // A dry day shows the sun once, not twice: the weather side says "Clear" with a dim sun.
+            if (kind == WeatherKind.Dry && sky == RetroIcon.Sun) _previewWeather.color = RetroArt.Gold * new Color(1f, 1f, 1f, 0.35f);
+            _previewTimeLabel.text = WeatherSystem.Name(GameSession.TimeOfDay);
+            _previewWeatherLabel.text = WeatherSystem.Name(kind);
         }
 
         private MenuList SetupMenu =>
@@ -397,28 +408,27 @@ namespace GTR.UI
         private void BuildOptions()
         {
             _optionsPage = Page("Options");
-            RetroUI.Label(RetroUI.Box(_optionsPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
-                "OPTIONS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Heading(_optionsPage, "OPTIONS");
 
             RectTransform panel = RetroUI.Box(_optionsPage, "List", new Vector2(0f, 1f), new Vector2(14f, -34f), new Vector2(240f, 184f));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
 
             DrivingAssists aids = GameSession.Assists.Clone();
             void Save() => GameSession.Assists = aids.Clone();
             _optionsMenu = new MenuList(list, menuCamera, 11, 15f)
-                .AddOption("Gearbox", () => aids.automaticGearbox ? "Auto" : "Manual", _ => { aids.automaticGearbox = !aids.automaticGearbox; Save(); })
-                .AddOption("ABS", () => OnOff(aids.abs), _ => { aids.abs = !aids.abs; Save(); })
-                .AddOption("Traction control", () => OnOff(aids.tractionControl), _ => { aids.tractionControl = !aids.tractionControl; Save(); })
-                .AddOption("Stability control", () => OnOff(aids.stabilityControl), _ => { aids.stabilityControl = !aids.stabilityControl; Save(); })
+                .AddOption("Gearbox", () => aids.automaticGearbox ? "Auto" : "Manual", _ => { aids.automaticGearbox = !aids.automaticGearbox; Save(); }).WithIcon(RetroIcon.Gearbox)
+                .AddOption("ABS", () => OnOff(aids.abs), _ => { aids.abs = !aids.abs; Save(); }).WithIcon(RetroIcon.Wheel, RetroArt.Orange)
+                .AddOption("Traction control", () => OnOff(aids.tractionControl), _ => { aids.tractionControl = !aids.tractionControl; Save(); }).WithIcon(RetroIcon.Car, RetroArt.Orange)
+                .AddOption("Stability control", () => OnOff(aids.stabilityControl), _ => { aids.stabilityControl = !aids.stabilityControl; Save(); }).WithIcon(RetroIcon.Road, RetroArt.Orange)
                 .AddOption("Picture", () => GameSession.VerticalResolution >= 480 ? "Sharp (480)" : "Classic (240)",
-                    _ => GameSession.VerticalResolution = GameSession.VerticalResolution >= 480 ? 240 : 480)
-                .AddOption("In-car mirrors", () => OnOff(GameSession.Mirrors), _ => GameSession.Mirrors = !GameSession.Mirrors)
-                .AddOption("Music volume", () => Volume(GameSession.MusicVolume), d => GameSession.MusicVolume = Mathf.Clamp(GameSession.MusicVolume + d, 0, 10))
-                .AddOption("Sound volume", () => Volume(GameSession.EffectsVolume), d => GameSession.EffectsVolume = Mathf.Clamp(GameSession.EffectsVolume + d, 0, 10))
-                .AddOption("Music in races", () => OnOff(GameSession.RaceMusic), _ => GameSession.RaceMusic = !GameSession.RaceMusic)
-                .AddAction("Open photos folder", () => OpenFolder(PhotoMode.Folder))
-                .AddAction("Back", () => Show(MenuPage.Title));
+                    _ => GameSession.VerticalResolution = GameSession.VerticalResolution >= 480 ? 240 : 480).WithIcon(RetroIcon.Monitor, RetroArt.Silver)
+                .AddOption("In-car mirrors", () => OnOff(GameSession.Mirrors), _ => GameSession.Mirrors = !GameSession.Mirrors).WithIcon(RetroIcon.Car, RetroArt.Silver)
+                .AddOption("Music volume", () => Volume(GameSession.MusicVolume), d => GameSession.MusicVolume = Mathf.Clamp(GameSession.MusicVolume + d, 0, 10)).WithIcon(RetroIcon.Note, RetroUI.Green)
+                .AddOption("Sound volume", () => Volume(GameSession.EffectsVolume), d => GameSession.EffectsVolume = Mathf.Clamp(GameSession.EffectsVolume + d, 0, 10)).WithIcon(RetroIcon.Speaker, RetroUI.Green)
+                .AddOption("Music in races", () => OnOff(GameSession.RaceMusic), _ => GameSession.RaceMusic = !GameSession.RaceMusic).WithIcon(RetroIcon.Note, RetroUI.Dim)
+                .AddAction("Open photos folder", () => OpenFolder(PhotoMode.Folder)).WithIcon(RetroIcon.Camera)
+                .AddAction("Back", () => Show(MenuPage.Title)).WithIcon(RetroIcon.Back, RetroUI.Dim);
 
             Footer(_optionsPage, "< >  change     ESC  back");
         }
@@ -443,13 +453,12 @@ namespace GTR.UI
         private void BuildReplays()
         {
             _replaysPage = Page("Replays");
-            RetroUI.Label(RetroUI.Box(_replaysPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
-                "REPLAYS", 14, RetroUI.Accent, TextAnchor.UpperLeft);
+            RetroUI.Heading(_replaysPage, "REPLAYS");
             RetroUI.Label(RetroUI.Box(_replaysPage, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(340f, 12f)),
                 "save one from a replay's menu (ESC while watching)", 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
             RectTransform panel = RetroUI.Box(_replaysPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(330f, 176f));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             _replaysRows = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 18f), new Vector2(-6f, -6f));
             _replaysInfo = RetroUI.Label(RetroUI.Rect(panel, "Info", Vector2.zero, new Vector2(1f, 0f), new Vector2(10f, 4f), new Vector2(-6f, 16f)),
                 string.Empty, 8, RetroUI.Dim, TextAnchor.MiddleLeft);
@@ -475,7 +484,8 @@ namespace GTR.UI
                 ReplayData r = replay;
                 string when = r.Recorded.ToString("dd MMM HH:mm");
                 string label = $"{when}   {r.TrackName}  ·  {r.Title}  ·  {ReplayLength(r.Duration)}";
-                _replaysMenu.AddDynamicAction(() => _deleteArmed == r.FilePath ? "Press DEL / X again to delete" : label, () => WatchReplay(r));
+                _replaysMenu.AddDynamicAction(() => _deleteArmed == r.FilePath ? "Press DEL / X again to delete" : label, () => WatchReplay(r))
+                    .WithIcon(() => _deleteArmed == r.FilePath ? RetroIcon.Power : RetroIcon.Film, () => _deleteArmed == r.FilePath ? RetroUI.Red : RetroUI.Ink);
             }
             if (_replayFiles.Count == 0) _replaysMenu.AddAction("No saved replays yet", null, () => false);
             _replaysMenu.AddAction("Back", () => Show(MenuPage.Title));
@@ -529,11 +539,7 @@ namespace GTR.UI
             if (MenuInput.Back) Show(MenuPage.Title);
         }
 
-        public static Text Footer(RectTransform page, string text)
-        {
-            return RetroUI.Label(RetroUI.Box(page, "Footer", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(400f, 12f)),
-                text, 8, RetroUI.Dim, TextAnchor.LowerCenter);
-        }
+        public static Text Footer(RectTransform page, string text) => RetroUI.Footer(page, text);
 
         private static string OnOff(bool value) => value ? "On" : "Off";
 
@@ -670,6 +676,7 @@ namespace GTR.UI
                     break;
                 case MenuPage.RaceSetup:
                     SetupMenu.Tick();
+                    UpdatePreview();
                     if (MenuInput.Back) Show(MenuPage.Tracks);
                     break;
                 case MenuPage.Cars:

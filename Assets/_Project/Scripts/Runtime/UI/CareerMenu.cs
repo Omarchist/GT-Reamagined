@@ -198,9 +198,7 @@ namespace GTR.UI
         private static RectTransform NewPage(RectTransform root, string name) =>
             RetroUI.Rect(root, name, Vector2.zero, Vector2.one);
 
-        private static Text Heading(RectTransform page, string text) =>
-            RetroUI.Label(RetroUI.Box(page, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(300f, 16f)),
-                text, 14, RetroUI.Accent, TextAnchor.UpperLeft);
+        private static Text Heading(RectTransform page, string text) => RetroUI.Heading(page, text);
 
         private static Text Sub(RectTransform page) =>
             RetroUI.Label(RetroUI.Box(page, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(380f, 12f)),
@@ -210,7 +208,7 @@ namespace GTR.UI
         private static Text DetailPanel(RectTransform page, float height = 172f)
         {
             RectTransform panel = RetroUI.Box(page, "Detail", new Vector2(1f, 1f), new Vector2(-10f, -44f), new Vector2(178f, height));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             Text text = RetroUI.Label(RetroUI.Rect(panel, "Text", Vector2.zero, Vector2.one, new Vector2(8f, 6f), new Vector2(-6f, -6f)),
                 string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -223,7 +221,7 @@ namespace GTR.UI
         {
             float height = 14f + 13f * ListRows;
             RectTransform panel = RetroUI.Box(page, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(width, height));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(8f, 6f), new Vector2(-6f, -8f));
             return new MenuList(rows, _camera, 9, 13f) { MaxVisible = ListRows };
         }
@@ -238,15 +236,17 @@ namespace GTR.UI
 
             // Top right, clear of the car on the turntable (left of centre).
             RectTransform card = RetroUI.Box(_homePage, "Driver", new Vector2(1f, 1f), new Vector2(-18f, -10f), new Vector2(200f, 66f));
-            RetroUI.Panel(card, RetroUI.PanelColor);
+            RetroUI.Frame(card, RetroUI.PanelColor);
             _homeLevel = RetroUI.Label(RetroUI.Rect(card, "Level", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -20f), new Vector2(-8f, -4f)),
                 string.Empty, 13, RetroUI.Accent, TextAnchor.UpperLeft);
-            _homeCredits = RetroUI.Label(RetroUI.Rect(card, "Credits", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -20f), new Vector2(-8f, -5f)),
+            _homeCredits = RetroUI.Label(RetroUI.Rect(card, "Credits", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -20f), new Vector2(-22f, -5f)),
                 string.Empty, 10, RetroUI.Ink, TextAnchor.UpperRight);
-            RectTransform bar = RetroUI.Rect(card, "XP Bar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -29f), new Vector2(-8f, -23f));
-            RetroUI.Panel(bar, new Color(0.15f, 0.17f, 0.2f, 0.9f));
+            RetroUI.Icon(card, RetroIcon.Coin, new Vector2(1f, 1f), new Vector2(-6f, -4f), RetroArt.Gold);
+            RectTransform bar = RetroUI.Rect(card, "XP Bar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -30f), new Vector2(-8f, -22f));
+            RetroUI.Panel(bar, new Color(0.10f, 0.12f, 0.16f, 0.95f));
             _homeXpFill = RetroUI.Rect(bar, "Fill", Vector2.zero, new Vector2(0f, 1f));
-            RetroUI.Panel(_homeXpFill, RetroUI.Accent);
+            RetroUI.SpriteImage(_homeXpFill, RetroArt.Gradient, RetroUI.Accent);
+            RetroUI.SegmentOverlay(bar);
             _homeXp = RetroUI.Label(RetroUI.Rect(card, "XP", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -42f), new Vector2(-8f, -31f)),
                 string.Empty, 8, RetroUI.Dim, TextAnchor.UpperLeft);
             _homeNext = RetroUI.Label(RetroUI.Rect(card, "Next", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -62f), new Vector2(-8f, -44f)),
@@ -256,17 +256,17 @@ namespace GTR.UI
             _homeCar = RetroUI.Label(RetroUI.Box(_homePage, "Car", new Vector2(0f, 0f), new Vector2(14f, 34f), new Vector2(240f, 12f)),
                 string.Empty, 9, RetroUI.Ink, TextAnchor.LowerLeft);
 
-            RectTransform panel = RetroUI.Box(_homePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 130f));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RectTransform panel = RetroUI.Box(_homePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(170f, 130f));
+            RetroUI.Frame(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _homeMenu = new MenuList(list, _camera, 12, 17f)
-                .AddAction("Events", () => ShowEvents(null))
-                .AddAction("Championships", () => ShowChampionships(null))
-                .AddAction("Garage", ShowGarage)
-                .AddAction("Dealership", ShowDealer)
-                .AddAction("Practice", ShowPractice)
-                .AddAction("Start over", ShowRetire)
-                .AddAction("Back", () => _host.BackToTitle());
+                .AddAction("Events", () => ShowEvents(null)).WithIcon(RetroIcon.Flag)
+                .AddAction("Championships", () => ShowChampionships(null)).WithIcon(RetroIcon.Trophy, RetroArt.Gold)
+                .AddAction("Garage", ShowGarage).WithIcon(RetroIcon.Garage, RetroArt.Silver)
+                .AddAction("Dealership", ShowDealer).WithIcon(RetroIcon.Coin, RetroArt.Gold)
+                .AddAction("Practice", ShowPractice).WithIcon(RetroIcon.Stopwatch, RetroUI.Green)
+                .AddAction("Start over", ShowRetire).WithIcon(RetroIcon.Power, RetroUI.Red)
+                .AddAction("Back", () => _host.BackToTitle()).WithIcon(RetroIcon.Back, RetroUI.Dim);
 
             MainMenu.Footer(_homePage, "ENTER  choose     ESC  title screen");
         }
@@ -334,11 +334,12 @@ namespace GTR.UI
                         any = true;
                     }
                     CareerEvent ev = e;
-                    _eventsMenu.AddDynamicAction(() => EventLabel(ev), () => EnterEvent(ev), () => !Unlocked(ev));
+                    _eventsMenu.AddDynamicAction(() => EventLabel(ev), () => EnterEvent(ev), () => !Unlocked(ev))
+                        .WithIcon(() => EventIcon(ev, out _), () => { EventIcon(ev, out Color c); return c; });
                     _eventRows.Add(ev);
                 }
             }
-            _eventsMenu.AddAction("Back", ShowHome);
+            _eventsMenu.AddAction("Back", ShowHome).WithIcon(RetroIcon.Back, RetroUI.Dim);
             _eventRows.Add(null);
         }
 
@@ -352,6 +353,20 @@ namespace GTR.UI
             EventRecord record = p.FindRecord(e.Id);
             if (record == null || record.best == 0) return e.Name + "   NEW";
             return record.best == 1 ? $"{e.Name}   WON" : $"{e.Name}   P{record.best}";
+        }
+
+        /// <summary>The status picture in front of an event: lock, star for new, a trophy in the colour of your best finish.</summary>
+        private RetroIcon EventIcon(CareerEvent e, out Color color)
+        {
+            CareerProfile p = Profile;
+            color = RetroUI.Dim;
+            if (p == null) return RetroIcon.Flag;
+            if (!p.EventUnlocked(e)) return RetroIcon.Lock;
+            EventRecord record = p.FindRecord(e.Id);
+            if (record == null || record.best == 0) { color = RetroUI.Accent; return RetroIcon.Star; }
+            if (record.best <= 3) { color = RetroArt.PlaceColor(record.best); return RetroIcon.Trophy; }
+            color = RetroUI.Ink;
+            return RetroIcon.Flag;
         }
 
         private void ShowEvents(CareerEvent select)
@@ -476,12 +491,27 @@ namespace GTR.UI
                     }
                     CareerChampionship champ = c;
                     _champsMenu.AddDynamicAction(() => ChampLabel(champ), () => EnterChampionship(champ),
-                        () => Profile == null || !Profile.ChampionshipUnlocked(champ));
+                        () => Profile == null || !Profile.ChampionshipUnlocked(champ))
+                        .WithIcon(() => ChampIcon(champ, out _), () => { ChampIcon(champ, out Color c); return c; });
                     _champRows.Add(champ);
                 }
             }
-            _champsMenu.AddAction("Back", ShowHome);
+            _champsMenu.AddAction("Back", ShowHome).WithIcon(RetroIcon.Back, RetroUI.Dim);
             _champRows.Add(null);
+        }
+
+        private RetroIcon ChampIcon(CareerChampionship c, out Color color)
+        {
+            CareerProfile p = Profile;
+            color = RetroUI.Dim;
+            if (p == null) return RetroIcon.Trophy;
+            if (!p.ChampionshipUnlocked(c)) return RetroIcon.Lock;
+            ChampionshipRecord record = p.FindChampionship(c.Id);
+            if (record != null && record.InProgress) { color = RetroUI.Green; return RetroIcon.Calendar; }
+            if (record != null && record.titles > 0) { color = RetroArt.Gold; return RetroIcon.Trophy; }
+            if (record != null && record.best > 0) { color = RetroArt.PlaceColor(record.best); return record.best <= 3 ? RetroIcon.Trophy : RetroIcon.Flag; }
+            color = RetroUI.Accent;
+            return RetroIcon.Star;
         }
 
         private string ChampLabel(CareerChampionship c)
@@ -567,7 +597,7 @@ namespace GTR.UI
             _entrySub = Sub(_entryPage);
 
             RectTransform panel = RetroUI.Box(_entryPage, "Panel", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(236f, 176f));
-            RetroUI.Panel(panel, RetroUI.PanelColor);
+            RetroUI.Frame(panel, RetroUI.PanelColor);
             _entryInfo = RetroUI.Label(RetroUI.Rect(panel, "Info", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -102f), new Vector2(-6f, -6f)),
                 string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);
             _entryInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -576,11 +606,11 @@ namespace GTR.UI
 
             RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, new Vector2(1f, 0f), new Vector2(8f, 4f), new Vector2(-6f, 74f));
             _entryMenu = new MenuList(rows, _camera, 10, 14f)
-                .AddOption("Car", () => _entryCars.Count > 0 ? _entryCars[_entryCarIndex].DisplayName : "none eligible", ChangeEntryCar)
-                .AddOption("Format", () => RaceWeekend.FormatName(_entryFormat), ChangeEntryFormat)
-                .AddDynamicAction(StartLabel, StartEntry, null, () => _entryCars.Count > 0)
-                .AddAction("Give up championship", GiveUp).ShownWhen(() => ChampInProgress() != null)
-                .AddAction("Back", BackFromEntry);
+                .AddOption("Car", () => _entryCars.Count > 0 ? _entryCars[_entryCarIndex].DisplayName : "none eligible", ChangeEntryCar).WithIcon(RetroIcon.Car, RetroArt.Silver)
+                .AddOption("Format", () => RaceWeekend.FormatName(_entryFormat), ChangeEntryFormat).WithIcon(RetroIcon.Calendar)
+                .AddDynamicAction(StartLabel, StartEntry, null, () => _entryCars.Count > 0).WithIcon(RetroIcon.Flag, RetroUI.Green)
+                .AddAction("Give up championship", GiveUp).ShownWhen(() => ChampInProgress() != null).WithIcon(RetroIcon.Power, RetroUI.Red)
+                .AddAction("Back", BackFromEntry).WithIcon(RetroIcon.Back, RetroUI.Dim);
 
             _entryCarInfo = new CarInfoPanel(_entryPage, true);
             MainMenu.Footer(_entryPage, "< >  change car or format     ENTER  start     ESC  back");
@@ -994,7 +1024,7 @@ namespace GTR.UI
             _retirePage = NewPage(_root, "Start Over");
             Heading(_retirePage, "START OVER?");
             RectTransform panel = RetroUI.Box(_retirePage, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240f, 80f));
-            RetroUI.Panel(panel, SolidPanel);
+            RetroUI.Frame(panel, SolidPanel);
             RetroUI.Label(RetroUI.Rect(panel, "Text", new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -36f), new Vector2(-10f, -8f)),
                 "Your level, credits, cars and results\nwill be deleted.", 9, RetroUI.Ink, TextAnchor.UpperLeft);
             RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, new Vector2(1f, 0f), new Vector2(10f, 6f), new Vector2(-10f, 36f));

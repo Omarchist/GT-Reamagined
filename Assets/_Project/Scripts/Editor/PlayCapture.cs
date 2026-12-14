@@ -28,7 +28,7 @@ namespace GTR.EditorTools
     /// (replays saved to a scratch folder), and the in-car view of every car in a quick race, at night,
     /// in the rain, in a replay and in photo mode. Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
-    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend|replay|cockpit]
+    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend|replay|cockpit|phase9|ui]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
     /// </summary>
     public static class PlayCapture
@@ -161,6 +161,14 @@ namespace GTR.EditorTools
             {
                 Steps.Enqueue((0.1f, SaveRaceSettings));
                 Phase9();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
+            if (only == "ui")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                UiShots();
                 Steps.Enqueue((0.1f, RestoreRaceSettings));
                 Steps.Enqueue((0.2f, Finish));
                 return;
@@ -804,6 +812,89 @@ namespace GTR.EditorTools
                 CareerStore.Delete();
                 CareerStore.PathOverride = null;
             }));
+        }
+
+        /// <summary>
+        /// The graphical HUD and menus in one short run (-gtrOnly ui, files 100_ onwards): the main
+        /// pages, two career pages, then a one-lap quick race from the start lights to the results,
+        /// with an in-car look on the way.
+        /// </summary>
+        private static void UiShots()
+        {
+            string save = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "capture_ui.json"));
+            Steps.Enqueue((0.1f, () =>
+            {
+                GameSession.TimeOfDay = TimeOfDay.Day;
+                GameSession.Weather = WeatherKind.Dry;
+                GameSession.ClockSpeedIndex = 0;
+                GameSession.ChangingWeather = false;
+                GameSession.Mode = RaceMode.QuickRace;
+                GameSession.Opponents = 7;
+                GameSession.Laps = 1;
+                GameSession.Difficulty = AIDifficulty.Medium;
+                GameSession.Field = FieldChoice.Similar;
+                GameSession.Grid = GridStart.Back;
+                Page("title");
+            }));
+            Steps.Enqueue((0.5f, () => Capture("100_ui_title")));
+            Steps.Enqueue((0.1f, () => Page("modes")));
+            Steps.Enqueue((0.4f, () => Capture("101_ui_sandbox")));
+            Steps.Enqueue((0.1f, () => Page("cars", 0)));
+            Steps.Enqueue((0.5f, () =>
+            {
+                MainMenu m = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+                if (m != null && m.Turntable != null) m.Turntable.rotation = Quaternion.Euler(0f, 215f, 0f);
+                Capture("102_ui_car");
+            }));
+            Steps.Enqueue((0.1f, () => Page("tracks")));
+            Steps.Enqueue((0.4f, () => Capture("103_ui_tracks")));
+            Steps.Enqueue((0.1f, () => { GameSession.TimeOfDay = TimeOfDay.Dusk; GameSession.Weather = WeatherKind.LightRain; Page("race"); }));
+            Steps.Enqueue((0.4f, () => Capture("104_ui_race_setup")));
+            Steps.Enqueue((0.1f, () => { GameSession.TimeOfDay = TimeOfDay.Day; GameSession.Weather = WeatherKind.Dry; Page("options"); }));
+            Steps.Enqueue((0.4f, () => Capture("105_ui_options")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerStore.PathOverride = save;
+                CareerStore.Delete();
+                CareerProfile p = CareerStore.StartNew("peyrac_vif_19");
+                p.AddXp(CareerProgress.XpForLevel(6) + 400);
+                SeedResults(p);
+                p.credits = 86500;
+                CareerStore.Save();
+                Page("career");
+            }));
+            Steps.Enqueue((0.6f, () => Capture("106_ui_career_home")));
+            Steps.Enqueue((0.1f, () => Page("career-events")));
+            Steps.Enqueue((0.4f, () => Capture("107_ui_career_events")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerRun.Clear();
+                CareerStore.Delete();
+                CareerStore.PathOverride = null;
+                GameSession.FromMenu = true;
+                GameSession.Mode = RaceMode.QuickRace;
+                GameSession.SelectedCarId = "hoshiro_raiden_rs";
+                SceneManager.LoadScene(CaptureTrack());
+            }));
+            Steps.Enqueue((1.2f, () =>
+            {
+                Session()?.Autopilot(AISkill.For(AIDifficulty.Hard));
+                Capture("110_ui_grid");
+            }));
+            Steps.Enqueue((1.3f, () => Capture("111_ui_start_lights")));
+            Steps.Enqueue((14f, () => Capture("112_ui_racing")));
+            Steps.Enqueue((0.1f, () => UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>()?.SetMode(GTR.Cameras.ChaseCamera.Mode.Cockpit)));
+            Steps.Enqueue((1.5f, () => Capture("113_ui_in_car")));
+            Steps.Enqueue((0.1f, () => UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>()?.SetMode(GTR.Cameras.ChaseCamera.Mode.Chase)));
+            Steps.Enqueue((6f, () => Capture("114_ui_racing_b")));
+            Steps.Enqueue((0.1f, () => WaitUntil(() =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                return session == null || session.Results != null;
+            }, 180f)));
+            Steps.Enqueue((1.0f, () => Capture("115_ui_results")));
+            Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => Page("title")));
         }
 
         /// <summary>Some history for the career screenshots: results, a few cars, a championship two rounds in.</summary>

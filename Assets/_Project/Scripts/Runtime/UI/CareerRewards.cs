@@ -42,7 +42,7 @@ namespace GTR.UI
             float bottom = -(height - menuHeight - 2f);
 
             RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
-            RetroUI.Panel(panel, new Color(0.04f, 0.06f, 0.12f, 0.94f));
+            RetroUI.Frame(panel, new Color(0.04f, 0.06f, 0.12f, 0.94f));
 
             CareerEvent e = result.Event;
             string title = e.IsRound
@@ -54,7 +54,9 @@ namespace GTR.UI
             // ---- left column: place and money
             float y = -32f;
             string place = result.Position == 1 ? "YOU WIN!" : $"FINISHED  P{result.Position}  OF {result.Starters}";
-            Line(panel, "Place", 10f, y, 230f, 16f, place, 14, result.Position == 1 ? RetroUI.Accent : RetroUI.Ink);
+            RetroUI.Icon(panel, result.Position <= 3 ? RetroIcon.Trophy : RetroIcon.Flag, new Vector2(0f, 1f), new Vector2(10f, y - 1f),
+                result.Position <= 3 ? RetroArt.PlaceColor(result.Position) : RetroUI.Ink);
+            Line(panel, "Place", 30f, y, 210f, 16f, place, 14, result.Position == 1 ? RetroUI.Accent : RetroUI.Ink);
             y -= 18f;
             if (result.GridPosition > 0)
             {
@@ -74,9 +76,10 @@ namespace GTR.UI
 
             _levelText = Line(panel, "Level", 10f, y, 80f, 10f, string.Empty, 9, RetroUI.Accent);
             RectTransform bar = RetroUI.Rect(panel, "XP Bar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(62f, y - 8f), new Vector2(230f, y - 2f));
-            RetroUI.Panel(bar, new Color(0.15f, 0.17f, 0.2f, 0.9f));
+            RetroUI.Panel(bar, new Color(0.10f, 0.12f, 0.16f, 0.95f));
             _xpFill = RetroUI.Rect(bar, "Fill", Vector2.zero, new Vector2(0f, 1f));
-            RetroUI.Panel(_xpFill, RetroUI.Accent);
+            RetroUI.SpriteImage(_xpFill, RetroArt.Gradient, RetroUI.Accent);
+            RetroUI.SegmentOverlay(bar);
             y -= 11f;
             _xpText = Line(panel, "XP", 62f, y, 168f, 10f, string.Empty, 8, RetroUI.Dim);
             y -= 13f;

@@ -80,6 +80,8 @@ namespace GTR.Weather
         public TimeOfDay StartTime { get; private set; }
         public WeatherKind StartWeather { get; private set; }
         public SkyLook Look => _look;
+        /// <summary>The weather right now (it can drift away from <see cref="StartWeather"/>).</summary>
+        public WeatherKind Current => Classify(_cloud, _rain);
 
         /// <summary>
         /// While a replay is shown the clock and the weather don't move on their own: the replay

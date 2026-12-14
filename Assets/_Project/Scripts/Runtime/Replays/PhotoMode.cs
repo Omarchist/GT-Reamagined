@@ -189,7 +189,7 @@ namespace GTR.Replays
             Transform root = _canvas.transform;
 
             RectTransform tag = RetroUI.Box(root, "Tag", new Vector2(0f, 1f), new Vector2(8f, -8f), new Vector2(150f, 14f));
-            RetroUI.Panel(tag, RetroUI.PanelColor);
+            RetroUI.Frame(tag, RetroUI.PanelColor);
             _status = RetroUI.Label(RetroUI.Rect(tag, "Text", Vector2.zero, Vector2.one, new Vector2(5f, 0f), new Vector2(-5f, 0f)),
                 "PHOTO MODE", 8, RetroUI.Accent, TextAnchor.MiddleLeft);
 
@@ -201,14 +201,14 @@ namespace GTR.Replays
 
             _toastBox = RetroUI.Box(root, "Toast", new Vector2(0.5f, 0.82f), Vector2.zero, new Vector2(300f, 24f));
             _toastBox.pivot = new Vector2(0.5f, 0.5f);
-            RetroUI.Panel(_toastBox, RetroUI.PanelColor);
+            RetroUI.Frame(_toastBox, RetroUI.PanelColor);
             _toast = RetroUI.Label(RetroUI.Rect(_toastBox, "Text", Vector2.zero, Vector2.one, new Vector2(6f, 0f), new Vector2(-6f, 0f)),
                 string.Empty, 8, RetroUI.Accent, TextAnchor.MiddleCenter);
             _toastBox.gameObject.SetActive(false);
 
             _panel = RetroUI.Box(root, "Settings", new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(178f, 206f));
             _panel.pivot = new Vector2(0f, 0.5f);
-            RetroUI.Panel(_panel, new Color(0.04f, 0.06f, 0.12f, 0.9f));
+            RetroUI.Frame(_panel, new Color(0.04f, 0.06f, 0.12f, 0.9f));
             RetroUI.Label(RetroUI.Rect(_panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -16f), new Vector2(-8f, -3f)),
                 "PHOTO SETTINGS", 10, RetroUI.Accent, TextAnchor.MiddleLeft);
             RectTransform list = RetroUI.Rect(_panel, "List", Vector2.zero, Vector2.one, new Vector2(8f, 4f), new Vector2(-6f, -18f));
