@@ -368,7 +368,12 @@ namespace GTR.UI
                     if (page == "race") GameSession.Mode = RaceMode.QuickRace;
                     else if (page == "weekend") GameSession.Mode = RaceMode.Weekend;
                     else if (GameSession.Mode == RaceMode.QuickRace || GameSession.Mode == RaceMode.Weekend) GameSession.Mode = RaceMode.TimeTrial;
-                    if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0) _pendingTrack = _tracks.Tracks[0];
+                    if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0)
+                    {
+                        _pendingTrack = _tracks.Tracks[0];
+                        foreach (TrackCatalog.Entry t in _tracks.Tracks)
+                            if (t.sceneName == GameSession.SelectedTrackScene) _pendingTrack = t;
+                    }
                     Show(MenuPage.RaceSetup);
                     break;
                 case "options": Show(MenuPage.Options); break;

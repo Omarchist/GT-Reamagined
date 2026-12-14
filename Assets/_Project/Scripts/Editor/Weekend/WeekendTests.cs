@@ -272,6 +272,8 @@ namespace GTR.EditorTools.Weekend
                 var profile = new CareerProfile();
                 string car = CareerCalendar.StarterCars[0];
                 profile.AddCar(car, "Test");
+                // Well inside level 5, so neither payout crosses a level (level-up gifts pay credits too).
+                profile.AddXp(CareerProgress.XpForLevel(5) + 100);
                 var order = new List<(string name, string carId, bool player)>
                 {
                     ("YOU", car, true), ("A", car, false), ("B", car, false), ("C", car, false),

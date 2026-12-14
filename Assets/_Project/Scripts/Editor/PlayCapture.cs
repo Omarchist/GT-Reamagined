@@ -245,7 +245,7 @@ namespace GTR.EditorTools
 
         /// <summary>
         /// A Sandbox race weekend on the shortest layout, the player's car on autopilot: the setup
-        /// page, practice once everyone has a lap in, its results (ended early, so the AI's
+        /// page, practice once most of the field has a lap in, its results (ended early, so the AI's
         /// remaining laps are worked out), qualifying and the grid it sets, and the race start.
         /// </summary>
         private static void Weekend()
@@ -264,6 +264,7 @@ namespace GTR.EditorTools
                 GameSession.Weather = WeatherKind.Dry;
                 GameSession.ClockSpeedIndex = 0;
                 GameSession.ChangingWeather = false;
+                GameSession.SelectedTrackScene = CaptureTrack();
                 Page("weekend");
             }));
             Steps.Enqueue((0.4f, () => Capture("41_weekend_setup")));
@@ -280,12 +281,16 @@ namespace GTR.EditorTools
             // Practice.
             Steps.Enqueue((1.0f, () => Session()?.Autopilot(AISkill.For(AIDifficulty.Hard))));
             Steps.Enqueue((4.0f, () => Capture("42_practice_start")));
+            // AI cars start spread round the lap, so most need an out-lap of most of a lap first.
             Steps.Enqueue((0.1f, () => WaitUntil(() =>
             {
                 RaceSession s = Session();
-                return s == null || s.Session == null || s.Session.Player == null || s.Session.Player.BestLap > 0f;
-            }, 200f)));
-            Steps.Enqueue((6.0f, () => Capture("43_practice_timing")));
+                if (s == null || s.Session == null || s.Session.Player == null) return true;
+                int timed = 0;
+                foreach (RaceEntrant e in s.Session.Entrants) if (e.BestLap > 0f) timed++;
+                return s.Session.Player.BestLap > 0f && timed >= s.Session.Entrants.Count - 2;
+            }, 240f)));
+            Steps.Enqueue((3.0f, () => Capture("43_practice_timing")));
             Steps.Enqueue((0.1f, () => Session()?.EndSession()));
             Steps.Enqueue((0.1f, () => WaitUntil(() => Session() == null || Session().SessionBoard != null, 10f)));
             Steps.Enqueue((0.6f, () => Capture("44_practice_results")));
