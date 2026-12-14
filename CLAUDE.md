@@ -26,4 +26,7 @@
   `RaceSession`); wet grip lives in `TrackConditions`. Car lamps glow from `<id>_Glow.png` lamp masks painted by
   the Blender generator. Lights for headlights/floodlights go through `GTR.Rendering.RetroLights`, not URP lights.
   See `docs/WEATHER.md`.
+- Career mode (`GTR.Career`): events, championships, regions, level rewards and car prices are data in
+  `Runtime/Career/CareerCalendar.cs`; the save is JSON via `CareerStore`; `CareerRun` carries a race from the menu
+  to `RaceSession` and pays it out. Check changes with `CareerTests` (see `docs/CAREER.md`).
 - Phases are in `docs/ROADMAP.md`.

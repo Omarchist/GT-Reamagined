@@ -151,17 +151,20 @@ namespace GTR.UI
 
     /// <summary>
     /// A vertical list of menu rows. Rows either run an action or cycle a value with left/right.
-    /// Works with keyboard, gamepad and mouse.
+    /// Works with keyboard, gamepad and mouse. Set <see cref="MaxVisible"/> to scroll a long list.
     /// </summary>
     public class MenuList
     {
         private class Row
         {
             public string Label;
+            public Func<string> DynamicLabel;
+            public Func<bool> Muted;
             public Func<string> Value;
             public Action Confirm;
             public Action<int> Change;
             public Func<bool> Enabled;
+            public bool Heading;
             public Text Text;
             public RectTransform Rect;
         }
@@ -172,8 +175,13 @@ namespace GTR.UI
         private readonly int _fontSize;
         private readonly float _rowHeight;
 
+        private int _first;
+
         public int Selected { get; set; }
         public RectTransform Root => _root;
+        public int Count => _rows.Count;
+        /// <summary>Rows shown at once (0 = all). The list scrolls to keep the selected row in view.</summary>
+        public int MaxVisible { get; set; }
 
         public MenuList(RectTransform root, Camera camera, int fontSize = 12, float rowHeight = 16f)
         {
@@ -186,6 +194,23 @@ namespace GTR.UI
         public MenuList AddAction(string label, Action confirm, Func<bool> enabled = null)
         {
             Add(new Row { Label = label, Confirm = confirm, Enabled = enabled });
+            return this;
+        }
+
+        /// <summary>
+        /// A row whose text can change (e.g. an event's status). Muted rows are drawn dim but can
+        /// still be selected, so a locked entry can show why it's locked.
+        /// </summary>
+        public MenuList AddDynamicAction(Func<string> label, Action confirm, Func<bool> muted = null, Func<bool> enabled = null)
+        {
+            Add(new Row { Label = label(), DynamicLabel = label, Confirm = confirm, Muted = muted, Enabled = enabled });
+            return this;
+        }
+
+        /// <summary>A heading row that can't be selected.</summary>
+        public MenuList AddHeading(string label)
+        {
+            Add(new Row { Label = label, Enabled = () => false, Heading = true });
             return this;
         }
 
@@ -226,6 +251,7 @@ namespace GTR.UI
             {
                 for (int i = 0; i < _rows.Count; i++)
                 {
+                    if (!_rows[i].Rect.gameObject.activeSelf) continue;
                     if (!RectTransformUtility.RectangleContainsScreenPoint(_rows[i].Rect, pointer, _camera)) continue;
                     if (MenuInput.MouseMoved) Selected = i;
                     if (MenuInput.MouseClicked && i == Selected && IsEnabled(_rows[i])) _rows[i].Confirm?.Invoke();
@@ -244,15 +270,52 @@ namespace GTR.UI
             }
         }
 
+        /// <summary>Selects the first row that can be selected (after rebuilding a list that starts with a heading).</summary>
+        public void SelectFirst()
+        {
+            Selected = 0;
+            _first = 0;
+            if (_rows.Count > 0 && !IsEnabled(_rows[0])) Move(1);
+        }
+
         public void Refresh()
         {
+            if (MaxVisible > 0 && _rows.Count > MaxVisible)
+            {
+                if (Selected < _first) _first = Selected;
+                if (Selected >= _first + MaxVisible) _first = Selected - MaxVisible + 1;
+                // Keep a heading above the first row in view when scrolling back up.
+                if (_first > 0 && _first == Selected && _rows[_first - 1].Heading) _first--;
+                _first = Mathf.Clamp(_first, 0, _rows.Count - MaxVisible);
+            }
+            else _first = 0;
+
             for (int i = 0; i < _rows.Count; i++)
             {
                 Row row = _rows[i];
+                int slot = i - _first;
+                bool visible = MaxVisible <= 0 || (slot >= 0 && slot < MaxVisible);
+                if (row.Rect.gameObject.activeSelf != visible) row.Rect.gameObject.SetActive(visible);
+                if (!visible) continue;
+                row.Rect.offsetMin = new Vector2(0f, -(slot + 1) * _rowHeight);
+                row.Rect.offsetMax = new Vector2(0f, -slot * _rowHeight);
+
                 bool selected = i == Selected;
+                string label = row.DynamicLabel != null ? row.DynamicLabel() : row.Label;
                 string value = row.Value != null ? $"   < {row.Value()} >" : string.Empty;
-                row.Text.text = (selected ? "> " : "  ") + row.Label + value;
-                row.Text.color = !IsEnabled(row) ? RetroUI.Dim : selected ? RetroUI.Accent : RetroUI.Ink;
+                if (row.Heading)
+                {
+                    row.Text.text = label;
+                    row.Text.color = RetroUI.Accent * new Color(1f, 1f, 1f, 0.85f);
+                    continue;
+                }
+                row.Text.text = (selected ? "> " : "  ") + label + value;
+                if (MaxVisible > 0 && ((slot == 0 && _first > 0) || (slot == MaxVisible - 1 && i < _rows.Count - 1)))
+                    row.Text.text += slot == 0 ? "   ^" : "   v";
+                bool muted = row.Muted != null && row.Muted();
+                row.Text.color = !IsEnabled(row) || (muted && !selected) ? RetroUI.Dim
+                    : selected ? (muted ? Color.Lerp(RetroUI.Accent, RetroUI.Dim, 0.5f) : RetroUI.Accent)
+                    : RetroUI.Ink;
             }
         }
     }

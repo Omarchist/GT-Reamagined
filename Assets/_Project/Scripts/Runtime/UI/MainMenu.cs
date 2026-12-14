@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GTR.AI;
+using GTR.Career;
 using GTR.Race;
 using GTR.Rendering;
 using GTR.Vehicles;
@@ -11,14 +12,14 @@ using UnityEngine.UI;
 namespace GTR.UI
 {
     /// <summary>
-    /// Title screen, Sandbox mode select (Quick Race, Time Trial, Free Run), car select (all roster
+    /// Title screen, Career (pages built by <see cref="CareerMenu"/>), Sandbox mode select (Quick Race, Time Trial, Free Run), car select (all roster
     /// cars on a turntable), track select, race setup (time of day and weather for every mode, plus
     /// the field for a quick race) and options.
     /// The scene is built by GTR > Build Main Menu; the UI itself is built here in code.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
-        private enum MenuPage { Title, Modes, Cars, Tracks, RaceSetup, Options }
+        private enum MenuPage { Title, Modes, Cars, Tracks, RaceSetup, Options, Career }
 
         [SerializeField] private Camera menuCamera;
         [SerializeField] private RetroCamera retroCamera;
@@ -41,9 +42,11 @@ namespace GTR.UI
 
         private int _carIndex;
         private GameObject _carModel;
-        private Text _carName, _carSub, _carStats, _carCounter, _carHint;
-        private Image[] _statBars;
+        private CarSpec _carModelSpec;
+        private Text _carCounter, _carHint;
+        private CarInfoPanel _carInfo;
         private RectTransform _prevArrow, _nextArrow;
+        private CareerMenu _career;
 
         private void Start()
         {
@@ -62,7 +65,11 @@ namespace GTR.UI
             BuildTracks();
             BuildRaceSetup();
             BuildOptions();
-            Show(MenuPage.Title);
+            _career = new CareerMenu(this, _canvas, menuCamera);
+
+            // Back from a career race (or practice): straight to the career pages.
+            if (CareerRun.Active) OpenCareer();
+            else Show(MenuPage.Title);
         }
 
         // ------------------------------------------------------------ pages
@@ -85,12 +92,12 @@ namespace GTR.UI
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _titleMenu = new MenuList(list, menuCamera, 12, 17f)
+                .AddAction("Career", OpenCareer)
                 .AddAction("Sandbox", () => Show(MenuPage.Modes))
-                .AddAction("Career", null, () => false)
                 .AddAction("Options", () => Show(MenuPage.Options))
                 .AddAction("Quit", Quit);
 
-            Footer(_titlePage, "Career arrives in a later update");
+            Footer(_titlePage, "Career: level up, win prizes and gift cars     Sandbox: every car and track");
         }
 
         private void BuildModes()
@@ -109,13 +116,14 @@ namespace GTR.UI
                 .AddAction("Time Trial", () => PickMode(RaceMode.TimeTrial))
                 .AddAction("Free Run", () => PickMode(RaceMode.FreeRun))
                 .AddAction("Back", () => Show(MenuPage.Title));
-            _modeMenu.Selected = (int)GameSession.Mode == 0 ? 2 : (int)GameSession.Mode == 1 ? 0 : 1;
+            _modeMenu.Selected = GameSession.Mode == RaceMode.FreeRun ? 2 : GameSession.Mode == RaceMode.TimeTrial ? 1 : 0;
 
             Footer(_modePage, "Quick Race: AI opponents     Time Trial: chase your ghost     Free Run: just drive");
         }
 
         private void PickMode(RaceMode mode)
         {
+            CareerRun.Clear();
             GameSession.Mode = mode;
             Show(MenuPage.Cars);
         }
@@ -138,30 +146,7 @@ namespace GTR.UI
             _carCounter = RetroUI.Label(RetroUI.Box(_carPage, "Counter", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(200f, 12f)),
                 string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_carPage, "Info", new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(160f, 176f));
-            panel.pivot = new Vector2(1f, 0.5f);
-            RetroUI.Panel(panel, RetroUI.PanelColor);
-            _carName = RetroUI.Label(RetroUI.Rect(panel, "Name", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -24f), new Vector2(-6f, -4f)),
-                string.Empty, 11, RetroUI.Ink, TextAnchor.UpperLeft);
-            _carName.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _carSub = RetroUI.Label(RetroUI.Rect(panel, "Sub", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -38f), new Vector2(-6f, -26f)),
-                string.Empty, 8, RetroUI.Accent, TextAnchor.UpperLeft);
-            _carStats = RetroUI.Label(RetroUI.Rect(panel, "Stats", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -112f), new Vector2(-6f, -42f)),
-                string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);
-            _carStats.lineSpacing = 1.15f;
-
-            string[] bars = { "POWER", "WEIGHT", "GRIP", "TOP SPEED" };
-            _statBars = new Image[bars.Length];
-            for (int i = 0; i < bars.Length; i++)
-            {
-                float y = -118f - i * 13f;
-                RetroUI.Label(RetroUI.Rect(panel, bars[i], new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(8f, y - 10f), new Vector2(60f, y)),
-                    bars[i], 8, RetroUI.Ink, TextAnchor.MiddleLeft);
-                RectTransform track = RetroUI.Rect(panel, bars[i] + " Bar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(62f, y - 8f), new Vector2(-8f, y - 2f));
-                RetroUI.Panel(track, new Color(0.15f, 0.17f, 0.2f, 0.9f));
-                RectTransform fill = RetroUI.Rect(track, "Fill", Vector2.zero, new Vector2(0.5f, 1f));
-                _statBars[i] = RetroUI.Panel(fill, RetroUI.Accent);
-            }
+            _carInfo = new CarInfoPanel(_carPage);
 
             _prevArrow = RetroUI.Box(_carPage, "Prev", new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(18f, 28f));
             _prevArrow.pivot = new Vector2(0f, 0.5f);
@@ -317,7 +302,7 @@ namespace GTR.UI
             Footer(_optionsPage, "< >  change     ESC  back");
         }
 
-        private static Text Footer(RectTransform page, string text)
+        public static Text Footer(RectTransform page, string text)
         {
             return RetroUI.Label(RetroUI.Box(page, "Footer", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(400f, 12f)),
                 text, 8, RetroUI.Dim, TextAnchor.LowerCenter);
@@ -330,6 +315,12 @@ namespace GTR.UI
         /// <summary>For automated screenshots: jump to a page, optionally showing one car.</summary>
         public void PreviewPage(string page, int carIndex = -1)
         {
+            if (page.StartsWith("career"))
+            {
+                OpenCareer();
+                _career.Preview(page);
+                return;
+            }
             if (carIndex >= 0) ShowCar(carIndex);
             switch (page)
             {
@@ -350,6 +341,47 @@ namespace GTR.UI
 
         public int CarCount => _cars != null ? _cars.Cars.Count : 0;
         public Transform Turntable => turntable;
+        public CareerMenu CareerPages => _career;
+
+        // ------------------------------------------------------------ career hooks
+
+        private void OpenCareer()
+        {
+            Show(MenuPage.Career);
+            _career.Open();
+        }
+
+        /// <summary>Leaves the career pages for the title screen.</summary>
+        public void BackToTitle()
+        {
+            CareerRun.Clear();
+            Show(MenuPage.Title);
+            _titleMenu.Selected = 0;
+            _titleMenu.Refresh();
+        }
+
+        /// <summary>Puts a car on the turntable (null hides it).</summary>
+        public void DisplayCar(CarSpec spec)
+        {
+            if (spec == null)
+            {
+                if (_carModel != null) _carModel.SetActive(false);
+                return;
+            }
+            if (spec != _carModelSpec || _carModel == null)
+            {
+                if (_carModel != null) Destroy(_carModel);
+                _carModel = null;
+                _carModelSpec = spec;
+                if (spec.model != null && turntable != null)
+                {
+                    _carModel = Instantiate(spec.model, turntable);
+                    _carModel.transform.localPosition = Vector3.zero;
+                    _carModel.transform.localRotation = Quaternion.identity;
+                }
+            }
+            if (_carModel != null) _carModel.SetActive(true);
+        }
 
         // ------------------------------------------------------------ navigation
 
@@ -362,6 +394,7 @@ namespace GTR.UI
             _trackPage.gameObject.SetActive(screen == MenuPage.Tracks);
             _setupPage.gameObject.SetActive(screen == MenuPage.RaceSetup);
             _optionsPage.gameObject.SetActive(screen == MenuPage.Options);
+            _career?.SetVisible(screen == MenuPage.Career);
 
             _trackHeading.text = $"SELECT TRACK  ·  {ModeName(GameSession.Mode)}";
             if (_pendingTrack != null) _setupTrack.text = _pendingTrack.displayName;
@@ -370,9 +403,9 @@ namespace GTR.UI
             _setupPanel.gameObject.SetActive(quickRace);
             _drivePanel.gameObject.SetActive(!quickRace);
 
-            // The car stays on the turntable behind every page except options.
-            if (screen != MenuPage.Options) ShowCar(_carIndex);
-            if (_carModel != null) _carModel.SetActive(screen != MenuPage.Options);
+            // The car stays on the turntable behind every page except options. The career pages pick their own.
+            if (screen != MenuPage.Options && screen != MenuPage.Career) ShowCar(_carIndex);
+            if (_carModel != null && screen != MenuPage.Career) _carModel.SetActive(screen != MenuPage.Options);
 
             _titleMenu.Refresh();
             _modeMenu.Refresh();
@@ -409,6 +442,9 @@ namespace GTR.UI
                 case MenuPage.Options:
                     _optionsMenu.Tick();
                     if (MenuInput.Back) Show(MenuPage.Title);
+                    break;
+                case MenuPage.Career:
+                    _career.Tick();
                     break;
             }
         }
@@ -447,52 +483,11 @@ namespace GTR.UI
         private void ShowCar(int index)
         {
             if (_cars == null || _cars.Cars.Count == 0) return;
-            bool changed = index != _carIndex || _carModel == null;
             _carIndex = index;
             CarSpec spec = _cars.Cars[index];
-
-            if (changed)
-            {
-                if (_carModel != null) Destroy(_carModel);
-                if (spec.model != null && turntable != null)
-                {
-                    _carModel = Instantiate(spec.model, turntable);
-                    _carModel.transform.localPosition = Vector3.zero;
-                    _carModel.transform.localRotation = Quaternion.identity;
-                }
-            }
-
+            DisplayCar(spec);
             _carCounter.text = $"{index + 1} / {_cars.Cars.Count}";
-            _carName.text = spec.DisplayName;
-            _carSub.text = $"{spec.year}  ·  {spec.carClass}  ·  {LayoutName(spec.layout)}";
-            _carStats.text =
-                $"Power      {spec.peakPowerPS:0} PS @ {spec.peakPowerRpm:0} rpm\n" +
-                $"Torque     {spec.PeakTorque:0} N·m @ {spec.peakTorqueRpm:0} rpm\n" +
-                $"Weight     {spec.massKg:0} kg  ({spec.frontWeight * 100f:0}/{(1f - spec.frontWeight) * 100f:0})\n" +
-                $"Gearbox    {spec.GearCount}-speed\n" +
-                $"Top speed  {spec.topSpeedKmh:0} km/h";
-
-            SetBar(0, Mathf.InverseLerp(50f, 550f, spec.peakPowerPS));
-            SetBar(1, Mathf.InverseLerp(700f, 1700f, spec.massKg));
-            SetBar(2, Mathf.InverseLerp(0.8f, 1.4f, spec.tyreGrip));
-            SetBar(3, Mathf.InverseLerp(140f, 330f, spec.topSpeedKmh));
-        }
-
-        private void SetBar(int index, float fraction)
-        {
-            RectTransform fill = _statBars[index].rectTransform;
-            fill.anchorMax = new Vector2(Mathf.Clamp(fraction, 0.04f, 1f), 1f);
-        }
-
-        private static string LayoutName(DriveLayout layout)
-        {
-            switch (layout)
-            {
-                case DriveLayout.FF: return "Front-wheel drive";
-                case DriveLayout.FR: return "Rear-wheel drive";
-                case DriveLayout.MR: return "Mid-engine RWD";
-                default: return "Four-wheel drive";
-            }
+            _carInfo.Show(spec);
         }
 
         private void StartDrive(TrackCatalog.Entry track)
