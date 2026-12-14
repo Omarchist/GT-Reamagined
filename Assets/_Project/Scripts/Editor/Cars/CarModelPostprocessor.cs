@@ -26,7 +26,7 @@ namespace GTR.EditorTools.Cars
         private const float CarAffineStrength = 0.5f;
 
         // Bump to re-run the import settings on every car asset.
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         private const string InteriorSuffix = "_Interior";
 
@@ -128,7 +128,7 @@ namespace GTR.EditorTools.Cars
                 string glowMapPath = basePath + "_Interior_Glow.png";
                 context.DependsOnArtifact(texPath);
                 context.DependsOnArtifact(glowMapPath);
-                material.SetColor("_BaseColor", new Color(0.82f, 0.82f, 0.82f));
+                material.SetColor("_BaseColor", Color.white);
                 material.SetFloat("_AffineStrength", 0f);
                 Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
                 if (tex != null) material.SetTexture("_BaseMap", tex);

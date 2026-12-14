@@ -73,7 +73,7 @@ KAZE_RC = car(
         seat_insert=(0.09, 0.09, 0.10), seat_pattern="race", seat_accent=(0.80, 0.08, 0.06),
         seat_type="bucket", passenger_seat=False, rear_seats=False, stripped=True, radio=False,
         cage=(0.06, 0.16, 0.52), extinguisher=True, shift_light=True,
-        wheel_r=0.165, wheel_rim=(0.10, 0.10, 0.11), wheel_mark=(0.98, 0.85, 0.10), steer_ratio=11.0,
+        wheel_r=0.165, wheel_rim=(0.19, 0.19, 0.20), wheel_mark=(0.98, 0.85, 0.10), steer_ratio=11.0,
     ),
 )
 
