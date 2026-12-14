@@ -36,7 +36,7 @@ namespace GTR.UI
 
             // Badges: year, class, layout.
             _yearPill = Badge("Year", 8f, 28f, new Color(0.22f, 0.26f, 0.38f), out _year, RetroUI.Ink);
-            _classPill = Badge("Class", 40f, 46f, RetroUI.Accent, out _class, new Color(0.08f, 0.06f, 0.02f));
+            _classPill = Badge("Class", 40f, 46f, new Color(0.45f, 0.30f, 0.05f), out _class, RetroUI.Accent);
             _drivePill = Badge("Layout", 90f, 30f, RetroUI.Red, out _drive, RetroUI.Ink);
             _stats = RetroUI.Label(RetroUI.Rect(_root, "Stats", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -112f), new Vector2(-6f, -42f)),
                 string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);

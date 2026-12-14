@@ -10,8 +10,8 @@ namespace GTR.UI
     /// </summary>
     public class FooterHints : MonoBehaviour
     {
-        private static readonly Color CapColor = new Color(0.86f, 0.88f, 0.92f);
-        private static readonly Color CapInk = new Color(0.06f, 0.07f, 0.12f);
+        // Light text on a dark cap: dark 7-pixel text on a pale cap washes out at 240 lines.
+        private static readonly Color CapColor = new Color(0.20f, 0.23f, 0.33f);
 
         private Text _source;
         private RectTransform _hints;
@@ -56,12 +56,14 @@ namespace GTR.UI
                 if (hint.Length == 0) continue;
                 if (h > 0) Spacer(6f);
 
-                // "Career: level up..." reads as a caption, so the word before the colon gets the cap.
+                // Only "KEY  action" hints get a cap; captions like "Career: level up..." stay plain text.
                 string key = null, action = hint;
                 int split = hint.IndexOf("  ", System.StringComparison.Ordinal);
-                int colon = hint.IndexOf(": ", System.StringComparison.Ordinal);
-                if (split > 0) { key = hint.Substring(0, split).Trim(); action = hint.Substring(split).Trim(); }
-                else if (colon > 0 && colon < 16) { key = hint.Substring(0, colon).Trim(); action = hint.Substring(colon + 1).Trim(); }
+                if (split > 0 && hint.IndexOf(": ", System.StringComparison.Ordinal) < 0)
+                {
+                    key = hint.Substring(0, split).Trim();
+                    action = hint.Substring(split).Trim();
+                }
 
                 if (!string.IsNullOrEmpty(key)) Cap(key.ToUpperInvariant());
                 if (!string.IsNullOrEmpty(action)) Word(action);
@@ -88,7 +90,7 @@ namespace GTR.UI
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
             RectTransform label = RetroUI.Rect(cap, "Key", Vector2.zero, Vector2.zero);
-            RetroUI.Label(label, key, 7, CapInk, TextAnchor.MiddleCenter, false);
+            RetroUI.Label(label, key, 8, RetroUI.Accent, TextAnchor.MiddleCenter, false);
         }
 
         private void Word(string text)
