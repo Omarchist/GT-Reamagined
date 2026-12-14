@@ -10,7 +10,8 @@ or with the `bpy` Python module (pip install bpy):
 
 Options:
     --cars id1,id2     only build these cars (default: all)
-    --previews         also render preview images
+    --previews         also render preview images (outside and in-car)
+    --cockpit-previews only render the in-car previews
     --list             list the roster and exit
 
 Outputs (relative to the repository root):
@@ -43,6 +44,7 @@ def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cars", default="")
     ap.add_argument("--previews", action="store_true")
+    ap.add_argument("--cockpit-previews", action="store_true", help="only the in-car previews")
     ap.add_argument("--views", default="front34,rear34,side")
     ap.add_argument("--samples", type=int, default=48)
     ap.add_argument("--out", default=os.path.join(REPO, "Assets", "_Project", "Art", "Cars"))
@@ -71,6 +73,10 @@ def main():
             views = [v for v in args.views.split(",") if v]
             info["previews"] = preview.render_views(args.preview_dir, spec["id"], views=views,
                                                     samples=args.samples)
+        if args.previews or args.cockpit_previews:
+            info["cockpit_previews"] = preview.render_cockpit(args.preview_dir, spec["id"], info["cockpit_obj"],
+                                                              samples=args.samples)
+        info.pop("cockpit_obj", None)
         info["seconds"] = round(time.time() - t0, 1)
         print("built %(id)s: %(tris)d triangles in %(seconds)ss" % info)
         report.append(info)

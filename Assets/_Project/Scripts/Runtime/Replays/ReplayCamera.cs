@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GTR.Cameras;
 using GTR.Race;
 using GTR.Tracks;
 using UnityEngine;
@@ -9,14 +10,14 @@ namespace GTR.Replays
     /// The cameras of a replay. TV: trackside cameras worked out from the track's centreline,
     /// each picking the car up as it approaches and zooming to follow it past; when a camera
     /// can't see the car (a tunnel wall, a hill) the next one along takes over, or an aerial view
-    /// if none can. Plus a chase view, the bumper and hood views, a camera on the car's flank and
-    /// an aerial view.
+    /// if none can. Plus a chase view, the bumper and hood views, the driver's view from inside the
+    /// car (<see cref="CockpitView"/>), a camera on the car's flank and an aerial view.
     /// </summary>
     public sealed class ReplayCamera
     {
-        public enum Mode { TV, Chase, Bumper, Hood, Side, Aerial }
+        public enum Mode { TV, Chase, Bumper, Hood, Cockpit, Side, Aerial }
 
-        public static readonly string[] ModeNames = { "TV", "CHASE", "BUMPER", "HOOD", "SIDE", "AERIAL" };
+        public static readonly string[] ModeNames = { "TV", "CHASE", "BUMPER", "HOOD", "IN CAR", "SIDE", "AERIAL" };
 
         /// <summary>A trackside camera: where it stands and where along the lap it looks.</summary>
         public struct Spot
@@ -37,8 +38,9 @@ namespace GTR.Replays
         private readonly Camera _camera;
         private readonly TrackInfo _track;
         private readonly List<Spot> _spots;
-        private readonly float _baseFov;
+        private readonly float _baseFov, _baseNear;
         private readonly Vector3 _bumper, _hood;
+        private readonly CockpitView _cockpit;
 
         private int _spot = -1;
         private int _hint = -1;
@@ -48,6 +50,8 @@ namespace GTR.Replays
         private Vector3 _velocity;
 
         public Mode CurrentMode { get; set; } = Mode.TV;
+        /// <summary>The in-car camera's state (while <see cref="Mode.Cockpit"/> shows a car with a cockpit).</summary>
+        public CockpitView Cockpit => _cockpit;
         public IReadOnlyList<Spot> Spots => _spots;
         /// <summary>Which trackside camera is live (-1 when the aerial view stands in).</summary>
         public int ActiveSpot => _fallback ? -1 : _spot;
@@ -58,6 +62,8 @@ namespace GTR.Replays
             _camera = camera;
             _track = track;
             _baseFov = camera != null ? camera.fieldOfView : 60f;
+            _baseNear = camera != null ? camera.nearClipPlane : 0.3f;
+            _cockpit = new CockpitView(this);
             _bumper = bumperOffset;
             _hood = hoodOffset;
             _spots = track != null && track.Centreline != null && track.Centreline.Length >= 8 ? BuildSpots(track) : new List<Spot>();
@@ -82,6 +88,22 @@ namespace GTR.Replays
             _velocity = velocity;
             Transform cam = _camera.transform;
             float blend = cut ? 1f : 1f - Mathf.Exp(-10f * dt);
+
+            if (CurrentMode == Mode.Cockpit)
+            {
+                if (_cockpit.Car != car && !_cockpit.Enter(car))
+                {
+                    // No cockpit: the hood view stands in.
+                    LeaveCar();
+                    cam.SetPositionAndRotation(car.TransformPoint(_hood), car.rotation);
+                    _camera.fieldOfView = _baseFov;
+                    return;
+                }
+                if (cut) _cockpit.Reset();
+                _cockpit.Apply(_camera, cut ? 0f : dt);
+                return;
+            }
+            LeaveCar();
 
             switch (CurrentMode)
             {
@@ -137,10 +159,18 @@ namespace GTR.Replays
             return bounds;
         }
 
-        /// <summary>Puts the camera's field of view back.</summary>
+        /// <summary>Puts the camera's lens back (and gets out of the car, for the in-car camera).</summary>
         public void ResetFov()
         {
+            LeaveCar();
             if (_camera != null) _camera.fieldOfView = _baseFov;
+        }
+
+        private void LeaveCar()
+        {
+            if (!_cockpit.Active) return;
+            _cockpit.Leave();
+            if (_camera != null) _camera.nearClipPlane = _baseNear;
         }
 
         // ------------------------------------------------------------ views

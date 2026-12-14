@@ -176,6 +176,9 @@ DEFAULTS = dict(
     badge_color=(0.80, 0.80, 0.82),
     plate_text="GTR 97",
     tex_size=1024,
+
+    # ---- interior (cockpit): overrides of interior.INTERIOR_DEFAULTS ----
+    interior=None,
 )
 
 

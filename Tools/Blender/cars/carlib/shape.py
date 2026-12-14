@@ -352,7 +352,12 @@ class CarShape:
             ya = md.verts[grid[i][C_BELT]][1]
             yb = md.verts[grid[i + 1][C_BELT]][1]
             transition = abs(ya - yb) < 1e-5
+            # Under the greenhouse the body top is left open (inboard of the window sill), so
+            # the cockpit can be seen from inside; the glass covers it from outside.
+            open_top = self.interior(ya) or self.interior(yb)
             for j in range(N_COLS - 1):
+                if open_top and j >= C_GLASS + 1:
+                    continue
                 kind = self._band_kind(j, row_tags[i], row_tags[i + 1], transition)
                 a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
                 md.quad_or_tri(a, b, c, d, kind)

@@ -89,3 +89,53 @@ def render_views(out_dir, prefix, views=("front34", "rear34", "side", "front", "
         bpy.ops.render.render(write_still=True)
         paths.append(path)
     return paths
+
+
+def _final(p):
+    """Generator frame -> the exported scene (turned 180 degrees about Z)."""
+    return Vector((-p[0], -p[1], p[2]))
+
+
+def _aim(cam, eye, target, fov_v=None, lens=None):
+    cam.location = eye
+    cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.type = "PERSP"
+    if fov_v:
+        cam.data.sensor_fit = "VERTICAL"
+        cam.data.angle_y = math.radians(fov_v)
+    else:
+        cam.data.sensor_fit = "AUTO"
+        cam.data.lens = lens or 50
+
+
+def render_cockpit(out_dir, prefix, cockpit, res=(960, 540), samples=48):
+    """In-car views: the driver's view (as Unity's in-car camera), a wide look at the dash from
+    the passenger seat, and a cutaway of the whole interior with the body hidden."""
+    cam = setup_scene(res=res, samples=samples)
+    os.makedirs(out_dir, exist_ok=True)
+    paths = []
+    eye = cockpit.eye
+    pitch = math.radians(cockpit.i["pitch"])
+    look = eye + [0.0, math.cos(pitch) * 5.0, -math.sin(pitch) * 5.0]
+    body = bpy.data.objects.get("Body")
+    wheels = [o for o in bpy.data.objects if o.name.startswith("Wheel_")]
+    shots = [
+        ("cockpit", _final(eye), _final(look), cockpit.i["fov"], None, False),
+        ("dash", _final(eye + [-cockpit.eye[0] * 2.0 + cockpit.sd * -0.05, -0.25, 0.02]),
+         _final(cockpit.hub + [0, 0.15, 0.0]), None, 16, False),
+        ("cutaway", _final((2.2 * (1 if cockpit.sd < 0 else -1), cockpit.hip[1] - 2.0, 3.4)),
+         _final((0.0, cockpit.hip[1] + 0.25, 0.55)), None, 30, True),
+    ]
+    for name, at, target, fov, lens, cut in shots:
+        _aim(cam, at, target, fov, lens)
+        if body is not None:
+            body.hide_render = cut
+        for w in wheels:
+            w.hide_render = False
+        path = os.path.join(out_dir, "%s_%s.png" % (prefix, name))
+        bpy.context.scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        paths.append(path)
+    if body is not None:
+        body.hide_render = False
+    return paths

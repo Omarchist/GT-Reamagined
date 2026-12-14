@@ -363,7 +363,7 @@ namespace GTR.Replays
             _scan = 0;
             if (_menuOpen) SetMenuOpen(false);
             _canvas.gameObject.SetActive(false);
-            _photo = PhotoMode.Open(_camera, _cars, _focus, () =>
+            _photo = PhotoMode.Open(_camera, _cars, _focus, _view.CurrentMode == ReplayCamera.Mode.Cockpit && _view.Cockpit.Active, () =>
             {
                 _photo = null;
                 _canvas.gameObject.SetActive(true);

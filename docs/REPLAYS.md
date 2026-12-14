@@ -37,6 +37,7 @@ The replay menu has the camera, car, speed and overlay as options, **Photo mode*
 | TV | Trackside cameras, one about every 115 m, picking the car up as it approaches and zooming to keep it in frame as it passes |
 | Chase | Behind the car, like the driving chase view |
 | Bumper, Hood | The driving views |
+| In car | The driver's view from the cockpit, dials and steering wheel working (see [INTERIORS.md](INTERIORS.md)); cars without a cockpit use the hood view |
 | Side | Low on the car's flank, looking along it |
 | Aerial | High behind and to one side |
 

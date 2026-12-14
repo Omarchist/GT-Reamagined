@@ -7,6 +7,7 @@ using GTR.Race;
 using GTR.Rendering;
 using GTR.Replays;
 using GTR.UI;
+using GTR.Vehicles;
 using GTR.Weather;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -24,9 +25,10 @@ namespace GTR.EditorTools
     /// their timing and results, and the race from the grid qualifying set, and replays and photo mode:
     /// photo mode from the pause menu, a race's replay under each camera, the replay menu, photo
     /// mode's settings and filters, a saved photo, the replays list and a saved replay played from it
-    /// (replays saved to a scratch folder). Enters Play mode, renders the game camera
+    /// (replays saved to a scratch folder), and the in-car view of every car in a quick race, at night,
+    /// in the rain, in a replay and in photo mode. Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
-    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend|replay]
+    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend|replay|cockpit]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
     /// </summary>
     public static class PlayCapture
@@ -65,6 +67,14 @@ namespace GTR.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             SessionState.SetString(OnlyKey, "replay");
+            Start(DefaultDirectory(), false);
+        }
+
+        [MenuItem("GTR/Capture Cockpit Screenshots", priority = 25)]
+        public static void RunCockpitMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            SessionState.SetString(OnlyKey, "cockpit");
             Start(DefaultDirectory(), false);
         }
 
@@ -143,6 +153,14 @@ namespace GTR.EditorTools
             {
                 Steps.Enqueue((0.1f, SaveRaceSettings));
                 Replays();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
+            if (only == "cockpit")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                Cockpits();
                 Steps.Enqueue((0.1f, RestoreRaceSettings));
                 Steps.Enqueue((0.2f, Finish));
                 return;
@@ -259,11 +277,100 @@ namespace GTR.EditorTools
             Steps.Enqueue((2.0f, () => { }));
             Weekend();
             Replays();
+            Cockpits();
             Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
         }
 
         private static RaceSession Session() => UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+
+        /// <summary>
+        /// The in-car view: every car in a short quick race on the shortest layout (the player's car on
+        /// autopilot), then the Raiden at night (dash lights on) and in heavy rain, a replay's in-car
+        /// camera, and photo mode looking round the cockpit.
+        /// </summary>
+        private static void Cockpits()
+        {
+            ReplayPlayer Replay() => Session() != null ? Session().Replay : null;
+            CarCatalog catalog = CarCatalog.Load();
+            var ids = new List<string>();
+            if (catalog != null) foreach (CarSpec spec in catalog.Cars) if (spec != null) ids.Add(spec.id);
+
+            void Drive(string id, TimeOfDay time, WeatherKind weather)
+            {
+                Steps.Enqueue((0.1f, () =>
+                {
+                    CareerRun.Clear();
+                    GameSession.TimeOfDay = time;
+                    GameSession.Weather = weather;
+                    GameSession.ClockSpeedIndex = 0;
+                    GameSession.ChangingWeather = false;
+                    GameSession.Opponents = 5;
+                    GameSession.Laps = 2;
+                    GameSession.Difficulty = AIDifficulty.Medium;
+                    GameSession.Field = FieldChoice.Similar;
+                    GameSession.Grid = GridStart.Back;
+                    GameSession.SelectedCarId = id;
+                    GameSession.FromMenu = true;
+                    GameSession.Mode = RaceMode.QuickRace;
+                    SceneManager.LoadScene(CaptureTrack());
+                }));
+                Steps.Enqueue((1.2f, () =>
+                {
+                    Session()?.Autopilot(AISkill.For(AIDifficulty.Hard));
+                    UnityEngine.Object.FindAnyObjectByType<GTR.Cameras.ChaseCamera>()?.SetMode(GTR.Cameras.ChaseCamera.Mode.Cockpit);
+                }));
+            }
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                int index = i;
+                Drive(ids[i], TimeOfDay.Day, WeatherKind.Dry);
+                Steps.Enqueue((9.5f, () => Capture($"70_cockpit_{index + 1:00}")));
+            }
+
+            string raiden = ids.Contains(CarCatalog.DefaultCarId) ? CarCatalog.DefaultCarId : ids.Count > 0 ? ids[0] : "";
+            Drive(raiden, TimeOfDay.Night, WeatherKind.Dry);
+            Steps.Enqueue((10f, () => Capture("80_cockpit_night")));
+            Drive(raiden, TimeOfDay.Day, WeatherKind.HeavyRain);
+            Steps.Enqueue((10f, () => Capture("81_cockpit_rain")));
+
+            // The race so far as a replay, from inside the car; then photo mode in the driver's seat.
+            Steps.Enqueue((4f, () => { Session()?.Pause(true); Session()?.WatchReplay(); }));
+            Steps.Enqueue((0.3f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.SetCamera(ReplayCamera.Mode.Cockpit);
+                r.Seek(0.6f);
+            }));
+            Steps.Enqueue((2.0f, () => Capture("82_replay_in_car")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.SetPaused(true);
+                r.OpenPhotoMode();
+            }));
+            Steps.Enqueue((0.3f, () => Capture("83_photo_in_car")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                PhotoMode photo = Replay()?.Photo;
+                if (photo == null) return;
+                photo.Apply(new PhotoMode.Settings { style = PhotoMode.CameraStyle.Cockpit, help = false });
+                photo.SetCockpit(-48f, 14f, 66f);   // pitch: positive looks down
+            }));
+            Steps.Enqueue((0.3f, () => Capture("84_photo_in_car_dash")));
+            Steps.Enqueue((0.1f, () => Replay()?.Photo?.SetCockpit(0f, 16f, 30f)));
+            Steps.Enqueue((0.3f, () => Capture("85_photo_in_car_dials")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                Replay()?.Photo?.Close();
+                Replay()?.Close();
+                Session()?.Pause(false);
+            }));
+            Steps.Enqueue((0.5f, () => { }));
+        }
 
         /// <summary>
         /// A Sandbox race weekend on the shortest layout, the player's car on autopilot: the setup
@@ -655,12 +762,15 @@ namespace GTR.EditorTools
         private static (int, int, int, int, int) _savedRace;
         private static (TimeOfDay, WeatherKind, int, bool, RaceMode) _savedConditions;
         private static (int, int, string) _savedWeekend;
+        private static int _savedCamera;
 
         private static void SaveRaceSettings()
         {
             _savedRace = (GameSession.Opponents, GameSession.Laps, (int)GameSession.Difficulty, (int)GameSession.Field, (int)GameSession.Grid);
             _savedConditions = (GameSession.TimeOfDay, GameSession.Weather, GameSession.ClockSpeedIndex, GameSession.ChangingWeather, GameSession.Mode);
             _savedWeekend = (GameSession.PracticeMinutes, GameSession.QualifyingMinutes, GameSession.SelectedCarId);
+            _savedCamera = GameSession.CameraView;
+            GameSession.CameraView = 0; // shots start in the chase view; the in-car ones pick their own
         }
 
         private static void RestoreRaceSettings()
@@ -678,6 +788,7 @@ namespace GTR.EditorTools
             GameSession.PracticeMinutes = _savedWeekend.Item1;
             GameSession.QualifyingMinutes = _savedWeekend.Item2;
             GameSession.SelectedCarId = _savedWeekend.Item3;
+            GameSession.CameraView = _savedCamera;
         }
 
         private static void Tick()
