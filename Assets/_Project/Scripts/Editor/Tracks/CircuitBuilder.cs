@@ -180,12 +180,13 @@ namespace GTR.EditorTools.Tracks
         private static Vector3 Scale(CircuitSpec spec, Vector3 p) => new Vector3(p.x * spec.PlanScale, p.y, p.z * spec.PlanScale);
         private static Vector2 Scale(CircuitSpec spec, Vector2 p) => p * spec.PlanScale;
 
-        private static TrackPath MakePath(CircuitSpec spec, LayoutSpec layout)
+        private static TrackPath MakePath(CircuitSpec spec, LayoutSpec layout, float bankPivot = RoadHalfWidth)
         {
             var points = new Vector3[layout.Points.Length];
             for (int i = 0; i < points.Length; i++) points[i] = Scale(spec, layout.Points[i]);
             var path = TrackPath.FromControlPoints(points, Spacing);
             path.StartAt(Scale(spec, layout.StartLine));
+            path.BankPivot = bankPivot;
             ApplyBanks(spec, path);
             return path;
         }
@@ -227,6 +228,8 @@ namespace GTR.EditorTools.Tracks
                 for (int k = -smooth; k <= smooth; k++) sum += raw[path.Wrap(i + k)];
                 path.Bank[i] = sum / (smooth * 2 + 1);
             }
+            // Pivot about the inside edge: lift the centreline so the inside edge keeps its height.
+            for (int i = 0; i < n; i++) path.Points[i].y += Mathf.Abs(path.Bank[i]) * path.BankPivot;
         }
 
         private static List<Vector2Int> FindTunnels(CircuitSpec spec, TrackPath path)
@@ -281,7 +284,7 @@ namespace GTR.EditorTools.Tracks
             foreach (var other in spec.Layouts)
             {
                 if (other == ctx.Layout) continue;
-                TrackPath path = MakePath(spec, other);
+                TrackPath path = MakePath(spec, other, ServiceHalfWidth);
                 var tunnels = FindTunnels(spec, path);
                 var road = new Road { Path = path, Built = new bool[path.Count] };
                 for (int i = 0; i < path.Count; i++)
@@ -349,7 +352,7 @@ namespace GTR.EditorTools.Tracks
                         // follows the slope across.
                         float lateral = -(px * abz - pz * abx) / Mathf.Sqrt(len2);
                         lateral = Mathf.Clamp(lateral, -(BarrierOffset + 1f), BarrierOffset + 1f);
-                        hit.Height += lateral * Mathf.Lerp(path.Bank[i], path.Bank[j], t);
+                        hit.Height += TrackPath.Rise(Mathf.Lerp(path.Bank[i], path.Bank[j], t), lateral, path.BankPivot);
                     }
                     hit.Main = road.Main;
                     hit.Tunnel = road.Main && road.InTunnel[i];

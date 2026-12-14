@@ -17,6 +17,12 @@ namespace GTR.EditorTools.Tracks
         public float[] Curvature; // 1 / radius in metres, positive = turning right
         /// <summary>Banking as the rise per metre to the right of the centreline (null = flat everywhere).</summary>
         public float[] Bank;
+        /// <summary>
+        /// Banked bends pivot about the inside edge, this far from the centreline: the centreline is
+        /// lifted by |bank| × pivot, the inside edge stays at the ground's level (so infield roads
+        /// join it flush) and nothing inside it drops below that level.
+        /// </summary>
+        public float BankPivot = 6f;
         public float Length;
 
         public int Count => Points.Length;
@@ -90,7 +96,10 @@ namespace GTR.EditorTools.Tracks
         public static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>Height above the centreline of a point <paramref name="lateral"/> metres to the right at sample i.</summary>
-        public float BankRise(int i, float lateral) => Bank != null ? lateral * Bank[Wrap(i)] : 0f;
+        public float BankRise(int i, float lateral) => Bank != null ? Rise(Bank[Wrap(i)], lateral, BankPivot) : 0f;
+
+        /// <summary>Height above the (lifted) centreline at a sideways offset on a banked road.</summary>
+        public static float Rise(float bank, float lateral, float pivot) => Mathf.Max(lateral * bank, -Mathf.Abs(bank) * pivot);
 
         // ------------------------------------------------------------ spline
 

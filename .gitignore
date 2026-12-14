@@ -57,3 +57,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.blend1
+/[Aa]ssets/_Project/Generated/SaltwindBay/
+/[Aa]ssets/_Project/Generated/SaltwindBay.meta
+/[Aa]ssets/_Project/Generated/RedMesaSpeedway/
+/[Aa]ssets/_Project/Generated/RedMesaSpeedway.meta
