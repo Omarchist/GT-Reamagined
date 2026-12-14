@@ -3,6 +3,7 @@ using GTR.AI;
 using GTR.Race;
 using GTR.Rendering;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -11,7 +12,8 @@ namespace GTR.UI
 {
     /// <summary>
     /// Title screen, Sandbox mode select (Quick Race, Time Trial, Free Run), car select (all roster
-    /// cars on a turntable), track select, race setup and options.
+    /// cars on a turntable), track select, race setup (time of day and weather for every mode, plus
+    /// the field for a quick race) and options.
     /// The scene is built by GTR > Build Main Menu; the UI itself is built here in code.
     /// </summary>
     public class MainMenu : MonoBehaviour
@@ -32,8 +34,9 @@ namespace GTR.UI
         private Canvas _canvas;
 
         private RectTransform _titlePage, _modePage, _carPage, _trackPage, _setupPage, _optionsPage;
-        private MenuList _titleMenu, _modeMenu, _trackMenu, _setupMenu, _optionsMenu;
-        private Text _trackHeading, _setupTrack;
+        private MenuList _titleMenu, _modeMenu, _trackMenu, _setupMenu, _driveMenu, _optionsMenu;
+        private RectTransform _setupPanel, _drivePanel;
+        private Text _trackHeading, _setupHeading, _setupTrack;
         private TrackCatalog.Entry _pendingTrack;
 
         private int _carIndex;
@@ -205,26 +208,24 @@ namespace GTR.UI
 
         private void PickTrack(TrackCatalog.Entry track)
         {
-            if (GameSession.Mode == RaceMode.QuickRace)
-            {
-                _pendingTrack = track;
-                Show(MenuPage.RaceSetup);
-            }
-            else StartDrive(track);
+            // Every mode gets a setup page now: time of day and weather (and the field in a quick race).
+            _pendingTrack = track;
+            Show(MenuPage.RaceSetup);
         }
 
         private void BuildRaceSetup()
         {
             _setupPage = Page("Race Setup");
-            RetroUI.Label(RetroUI.Box(_setupPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
+            _setupHeading = RetroUI.Label(RetroUI.Box(_setupPage, "Heading", new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(200f, 16f)),
                 "QUICK RACE", 14, RetroUI.Accent, TextAnchor.UpperLeft);
             _setupTrack = RetroUI.Label(RetroUI.Box(_setupPage, "Track", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
                 string.Empty, 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_setupPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 126f));
-            RetroUI.Panel(panel, SolidPanel);
-            RectTransform list = RetroUI.Rect(panel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
-            _setupMenu = new MenuList(list, menuCamera, 11, 15f)
+            // Quick race: the field, then the conditions.
+            _setupPanel = RetroUI.Box(_setupPage, "List", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 157f));
+            RetroUI.Panel(_setupPanel, SolidPanel);
+            RectTransform list = RetroUI.Rect(_setupPanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
+            _setupMenu = new MenuList(list, menuCamera, 10, 13f)
                 .AddOption("Opponents", () => GameSession.Opponents.ToString(),
                     d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents))
                 .AddOption("Laps", () => GameSession.Laps.ToString(),
@@ -234,12 +235,36 @@ namespace GTR.UI
                 .AddOption("Opponent cars", () => FieldName(GameSession.Field),
                     d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2))
                 .AddOption("Start from", () => GridName(GameSession.Grid),
-                    d => GameSession.Grid = (GridStart)Wrap((int)GameSession.Grid + d, 0, 2))
+                    d => GameSession.Grid = (GridStart)Wrap((int)GameSession.Grid + d, 0, 2));
+            AddConditions(_setupMenu)
                 .AddAction("Start race", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
+                .AddAction("Back", () => Show(MenuPage.Tracks));
+
+            // Time Trial and Free Run: just the conditions.
+            _drivePanel = RetroUI.Box(_setupPage, "Conditions", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 104f));
+            RetroUI.Panel(_drivePanel, SolidPanel);
+            RectTransform rows = RetroUI.Rect(_drivePanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
+            _driveMenu = AddConditions(new MenuList(rows, menuCamera, 11, 15f))
+                .AddAction("Start", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
                 .AddAction("Back", () => Show(MenuPage.Tracks));
 
             Footer(_setupPage, "< >  change     ENTER  start     ESC  back");
         }
+
+        private static MenuList AddConditions(MenuList menu)
+        {
+            return menu
+                .AddOption("Time of day", () => WeatherSystem.Name(GameSession.TimeOfDay),
+                    d => GameSession.TimeOfDay = (TimeOfDay)Wrap((int)GameSession.TimeOfDay + d, 0, (int)TimeOfDay.Random))
+                .AddOption("Weather", () => WeatherSystem.Name(GameSession.Weather),
+                    d => GameSession.Weather = (WeatherKind)Wrap((int)GameSession.Weather + d, 0, (int)WeatherKind.Random))
+                .AddOption("Time passing", () => GameSession.ClockSpeedIndex == 0 ? "Off" : $"{GameSession.ClockSpeed:0}x",
+                    d => GameSession.ClockSpeedIndex = Wrap(GameSession.ClockSpeedIndex + d, 0, GameSession.ClockSpeeds.Length - 1))
+                .AddOption("Changing weather", () => GameSession.ChangingWeather ? "On" : "Off",
+                    _ => GameSession.ChangingWeather = !GameSession.ChangingWeather);
+        }
+
+        private MenuList SetupMenu => GameSession.Mode == RaceMode.QuickRace ? _setupMenu : _driveMenu;
 
         private static int Wrap(int value, int min, int max)
         {
@@ -312,7 +337,9 @@ namespace GTR.UI
                 case "cars": Show(MenuPage.Cars); break;
                 case "tracks": Show(MenuPage.Tracks); break;
                 case "race":
-                    GameSession.Mode = RaceMode.QuickRace;
+                case "drive":
+                    if (page == "race") GameSession.Mode = RaceMode.QuickRace;
+                    else if (GameSession.Mode == RaceMode.QuickRace) GameSession.Mode = RaceMode.TimeTrial;
                     if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0) _pendingTrack = _tracks.Tracks[0];
                     Show(MenuPage.RaceSetup);
                     break;
@@ -338,6 +365,10 @@ namespace GTR.UI
 
             _trackHeading.text = $"SELECT TRACK  ·  {ModeName(GameSession.Mode)}";
             if (_pendingTrack != null) _setupTrack.text = _pendingTrack.displayName;
+            _setupHeading.text = ModeName(GameSession.Mode);
+            bool quickRace = GameSession.Mode == RaceMode.QuickRace;
+            _setupPanel.gameObject.SetActive(quickRace);
+            _drivePanel.gameObject.SetActive(!quickRace);
 
             // The car stays on the turntable behind every page except options.
             if (screen != MenuPage.Options) ShowCar(_carIndex);
@@ -347,6 +378,7 @@ namespace GTR.UI
             _modeMenu.Refresh();
             _trackMenu.Refresh();
             _setupMenu.Refresh();
+            _driveMenu.Refresh();
             _optionsMenu.Refresh();
         }
 
@@ -364,7 +396,7 @@ namespace GTR.UI
                     if (MenuInput.Back) Show(MenuPage.Title);
                     break;
                 case MenuPage.RaceSetup:
-                    _setupMenu.Tick();
+                    SetupMenu.Tick();
                     if (MenuInput.Back) Show(MenuPage.Tracks);
                     break;
                 case MenuPage.Cars:

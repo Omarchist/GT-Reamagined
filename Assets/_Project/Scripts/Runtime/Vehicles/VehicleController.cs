@@ -1,4 +1,5 @@
 using GTR.Input;
+using GTR.Weather;
 using UnityEngine;
 
 namespace GTR.Vehicles
@@ -7,6 +8,7 @@ namespace GTR.Vehicles
     /// Car physics: raycast suspension with anti-roll bars, a combined-slip tyre model,
     /// engine, clutch, gearbox and differentials, brakes, aero drag and downforce, plus the
     /// driving assists (ABS, traction control, stability control, automatic gearbox).
+    /// Tyre grip drops on a wet track (<see cref="TrackConditions"/>).
     ///
     /// Everything is driven by a <see cref="CarSpec"/>. Call <see cref="Initialize"/> once
     /// (CarFactory does). Physics runs in <see cref="Step"/>, which FixedUpdate calls; the
@@ -149,7 +151,8 @@ namespace GTR.Vehicles
         /// </summary>
         public float SteerLockAt(float speed)
         {
-            float gripTurn = Mathf.Atan(_wheelbase * spec.tyreGrip * 9.81f / Mathf.Max(speed * speed, 0.01f)) * Mathf.Rad2Deg;
+            float grip = spec.tyreGrip * TrackConditions.GripFactor(1f, speed);
+            float gripTurn = Mathf.Atan(_wheelbase * grip * 9.81f / Mathf.Max(speed * speed, 0.01f)) * Mathf.Rad2Deg;
             return Mathf.Min(spec.maxSteerAngle, gripTurn + PeakSlipAngle * Mathf.Rad2Deg * 0.85f);
         }
 
@@ -444,7 +447,7 @@ namespace GTR.Vehicles
             float yawRate = Vector3.Dot(_body.angularVelocity, transform.up);
             float steerRad = _steer * Mathf.Deg2Rad;
             float desired = v * Mathf.Tan(steerRad) / _wheelbase;
-            float maxYaw = spec.tyreGrip * 9.81f / v;
+            float maxYaw = spec.tyreGrip * TrackConditions.GripFactor(1f, v) * 9.81f / v;
             desired = Mathf.Clamp(desired, -maxYaw, maxYaw);
 
             float excess = Mathf.Abs(yawRate) - Mathf.Abs(desired);
@@ -623,7 +626,8 @@ namespace GTR.Vehicles
             // Grip falls off slightly as load rises above static (load sensitivity).
             float staticLoad = wheel.Front ? _staticLoadFront : _staticLoadRear;
             float loadFactor = Mathf.Clamp(1.1f - 0.1f * wheel.Load / Mathf.Max(staticLoad, 1f), 0.75f, 1.1f);
-            float peak = spec.tyreGrip * wheel.SurfaceGrip * loadFactor * wheel.Load;
+            float wet = TrackConditions.GripFactor(wheel.SurfaceGrip, Mathf.Abs(vLong));
+            float peak = spec.tyreGrip * wheel.SurfaceGrip * wet * loadFactor * wheel.Load;
             wheel.PeakForce = peak;
 
             float sx = slipRatio / PeakSlipRatio;

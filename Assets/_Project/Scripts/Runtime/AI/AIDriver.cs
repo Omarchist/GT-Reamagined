@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GTR.Input;
 using GTR.Tracks;
 using GTR.Vehicles;
+using GTR.Weather;
 using UnityEngine;
 
 namespace GTR.AI
@@ -25,6 +26,7 @@ namespace GTR.AI
         private TrackInfo _track;
         private RacingLine _line;
         private float[] _profile;
+        private float _profileGrip = 1f;
         private IReadOnlyList<VehicleController> _traffic;
 
         private int _index = -1;
@@ -80,7 +82,13 @@ namespace GTR.AI
         {
             if (_car == null || _line == null || _line.Count < 8) { _throttle = _brake = _steer = 0f; return; }
             _clock += dt;
-            if (_profile == null) _profile = _line.SpeedProfile(_car.Spec, skill.grip, skill.braking);
+            // Plan speeds for the grip the track has now: slower and earlier on the brakes in the wet.
+            float trackGrip = Mathf.Round(TrackConditions.RacingGripFactor() * 50f) / 50f;
+            if (_profile == null || !Mathf.Approximately(trackGrip, _profileGrip))
+            {
+                _profileGrip = trackGrip;
+                _profile = _line.SpeedProfile(_car.Spec, skill.grip * trackGrip, skill.braking * trackGrip);
+            }
 
             Rigidbody body = _car.Body;
             Vector3 position = body.position;

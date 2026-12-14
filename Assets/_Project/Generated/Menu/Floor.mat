@@ -27,12 +27,19 @@ Material:
         m_Texture: {fileID: 2800000, guid: 2487507743ec7d55290fc1c8400a9198, type: 3}
         m_Scale: {x: 24, y: 24}
         m_Offset: {x: 0, y: 0}
+    - _GlowMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AffineStrength: 1
     - _Emission: 0
+    - _LampHead: 0
+    - _LampTail: 0
     - _SnapStrength: 1
     - _UseVertexColor: 0
+    - _WetResponse: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

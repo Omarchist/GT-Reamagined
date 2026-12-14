@@ -37,6 +37,7 @@ Tools/Blender/cars/carlib/parts.py      wheels, mirrors, wings, exhausts, scoops
 Tools/Blender/cars/carlib/paint.py      paints the texture (lights, grilles, panel lines, liveries)
 Assets/_Project/Art/Cars/<id>/<id>.fbx         model used by Unity
 Assets/_Project/Art/Cars/<id>/<id>_Paint.png   its texture
+Assets/_Project/Art/Cars/<id>/<id>_Glow.png    lamp mask, 256×256: red = headlamps, green = tail lamps (docs/WEATHER.md)
 Art/Blender/Cars/<id>.blend                    the same car as a Blender scene
 ```
 

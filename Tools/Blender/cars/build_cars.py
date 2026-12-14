@@ -16,6 +16,7 @@ Options:
 Outputs (relative to the repository root):
     Assets/_Project/Art/Cars/<id>/<id>.fbx         model for Unity
     Assets/_Project/Art/Cars/<id>/<id>_Paint.png   texture atlas
+    Assets/_Project/Art/Cars/<id>/<id>_Glow.png    lamp mask (R headlamps, G tail lamps)
     Art/Blender/Cars/<id>.blend                    Blender source scene
     Screenshots/Blender/Cars/<id>_*.png            preview renders (with --previews; gitignored)
 """
