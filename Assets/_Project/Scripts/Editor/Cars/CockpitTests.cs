@@ -117,7 +117,21 @@ namespace GTR.EditorTools.Cars
                 foreach (CockpitGauge g in d.gauges)
                     facing &= Vector3.Dot(g.normal.normalized, (d.eye - g.centre).normalized) > 0.95f && g.centre.z > d.eye.z + 0.4f;
                 Check(facing, $"{spec.id}: every dial faces the driver");
+
+                // Live mirrors (Phase 9): the glass faces the driver, the door mirrors are outside the
+                // cabin either side and ahead of the eye, and each shows its own side of the view behind.
+                CockpitMirror[] doors = d.doorMirrors ?? Array.Empty<CockpitMirror>();
+                bool rear = d.mirrorSize.x > 0.05f && Vector3.Dot(d.mirrorNormal.normalized, (d.eye - d.mirrorCentre).normalized) > 0.3f;
+                bool doorsOk = doors.Length == 2 && doors[0].centre.x < -0.6f && doors[1].centre.x > 0.6f;
+                foreach (CockpitMirror m in doors)
+                    doorsOk &= m.centre.z > d.eye.z + 0.2f && m.normal.z < -0.9f && m.size.x > 0.05f && m.size.y > 0.03f
+                               && Mathf.Abs(m.centre.y - d.eye.y) < 0.45f;
+                Check(rear && doorsOk, $"{spec.id}: rear-view mirror and two door mirrors face the driver " +
+                                       $"(doors at x {(doors.Length > 0 ? doors[0].centre.x : 0f):0.00} / {(doors.Length > 1 ? doors[1].centre.x : 0f):0.00})");
             }
+            Check(CarMirrors.U(20f) > 0.6f && CarMirrors.U(-20f) < 0.4f && Mathf.Abs(CarMirrors.U(0f) - 0.5f) < 1e-4f &&
+                  CarMirrors.U(35f) < 1f && CarMirrors.V(-12f) >= -1e-4f,
+                  "mirror view: the left mirror sees the right of the rear camera's picture (it faces backwards), all inside the picture");
         }
 
         private static CockpitGauge Gauge(CockpitData d, string kind)

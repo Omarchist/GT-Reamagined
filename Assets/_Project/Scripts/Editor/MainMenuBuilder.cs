@@ -40,29 +40,33 @@ namespace GTR.EditorTools
 
             // Rebuild every track scene so each has the current car rig and race session.
             TestSceneBuilder.Build();
-            CircuitSpec copperleaf = CopperleafHills.Create();
-            CircuitBuilder.BuildLayouts(copperleaf, null);
+            List<CircuitSpec> circuits = Circuits.All();
+            foreach (CircuitSpec circuit in circuits) CircuitBuilder.BuildLayouts(circuit, null);
 
-            List<TrackCatalog.Entry> tracks = BuildTrackCatalog(copperleaf);
+            List<TrackCatalog.Entry> tracks = BuildTrackCatalog(circuits);
             BuildScene();
             SetBuildScenes(tracks);
             AssetDatabase.SaveAssets();
             Debug.Log($"GTR: built {ScenePath} with {tracks.Count} tracks. Press Play to start from the menu.");
         }
 
-        private static List<TrackCatalog.Entry> BuildTrackCatalog(CircuitSpec copperleaf)
+        private static List<TrackCatalog.Entry> BuildTrackCatalog(List<CircuitSpec> circuits)
         {
             var entries = new List<TrackCatalog.Entry>();
-            foreach (LayoutSpec layout in copperleaf.Layouts)
+            foreach (CircuitSpec circuit in circuits)
             {
-                string path = CircuitBuilder.ScenePathFor(copperleaf, layout);
-                if (!File.Exists(path)) continue;
-                entries.Add(new TrackCatalog.Entry
+                foreach (LayoutSpec layout in circuit.Layouts)
                 {
-                    displayName = $"{copperleaf.TrackName} {layout.Name}",
-                    sceneName = Path.GetFileNameWithoutExtension(path),
-                    lengthKm = ReadLength(path),
-                });
+                    string path = CircuitBuilder.ScenePathFor(circuit, layout);
+                    if (!File.Exists(path)) continue;
+                    entries.Add(new TrackCatalog.Entry
+                    {
+                        displayName = $"{circuit.TrackName} {layout.Name}",
+                        sceneName = Path.GetFileNameWithoutExtension(path),
+                        lengthKm = ReadLength(path),
+                        outline = ReadOutline(path),
+                    });
+                }
             }
             if (File.Exists(TestScenePath))
                 entries.Add(new TrackCatalog.Entry { displayName = "Test Oval", sceneName = "TestTrack", lengthKm = ReadLength(TestScenePath) });
@@ -90,6 +94,40 @@ namespace GTR.EditorTools
                     return meters / 1000f;
             }
             return 0f;
+        }
+
+        /// <summary>
+        /// The track map: TrackInfo's centreline read from the saved scene (x, z of each point),
+        /// thinned to about 120 points and scaled into a unit square (north up).
+        /// </summary>
+        private static Vector2[] ReadOutline(string scenePath)
+        {
+            var points = new List<Vector2>();
+            bool inList = false;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (string line in File.ReadLines(scenePath))
+            {
+                string t = line.Trim();
+                if (t.StartsWith("centreline:")) { inList = true; points.Clear(); continue; }
+                if (!inList) continue;
+                if (!t.StartsWith("- {x:")) { if (points.Count > 0) break; continue; }
+                string[] parts = t.Trim('-', ' ', '{', '}').Split(',');
+                if (parts.Length < 3) continue;
+                if (float.TryParse(parts[0].Split(':')[1], System.Globalization.NumberStyles.Float, culture, out float x) &&
+                    float.TryParse(parts[2].Split(':')[1], System.Globalization.NumberStyles.Float, culture, out float z))
+                    points.Add(new Vector2(x, z));
+            }
+            if (points.Count < 4) return new Vector2[0];
+
+            int step = Mathf.Max(1, points.Count / 120);
+            var thin = new List<Vector2>();
+            for (int i = 0; i < points.Count; i += step) thin.Add(points[i]);
+            Vector2 min = thin[0], max = thin[0];
+            foreach (Vector2 p in thin) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
+            float size = Mathf.Max(max.x - min.x, max.y - min.y, 1f);
+            Vector2 pad = new Vector2(size - (max.x - min.x), size - (max.y - min.y)) * 0.5f;
+            for (int i = 0; i < thin.Count; i++) thin[i] = (thin[i] - min + pad) / size;
+            return thin.ToArray();
         }
 
         private static void BuildScene()

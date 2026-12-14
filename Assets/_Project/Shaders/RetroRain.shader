@@ -34,6 +34,7 @@ Shader "GTR/Retro Rain"
             float4 _GTR_RainWind;        // xyz wind, m/s
             float4 _GTR_CameraVelocity;  // xyz, m/s
             float4 _GTR_RainColor;       // rgb drop colour in the ambient light, a = opacity
+            float4 _GTR_RainNear;        // x = distance drops start to show, y = over how far they fade in (0 = defaults)
 
             struct Attributes
             {
@@ -84,8 +85,12 @@ Shader "GTR/Retro Rain"
                 float3 world = p + along * (input.corner.y - 0.5) * len + side * input.corner.x * width;
                 o.positionCS = TransformWorldToHClip(world);
 
-                // Fade in close to the camera and out towards the edges of the box.
-                float fade = saturate((dist - 0.7) / 1.5) * saturate((min(box.x, box.z) * 0.5 - dist) / 4.0);
+                // Fade in close to the camera and out towards the edges of the box. In the car the
+                // near drops are left out altogether: they'd be inside the cabin or a hand's width
+                // from the glass, and draw as long grey bars across the hood and the car ahead.
+                float nearStart = _GTR_RainNear.x > 0 ? _GTR_RainNear.x : 0.7;
+                float nearFade = _GTR_RainNear.y > 0 ? _GTR_RainNear.y : 1.5;
+                float fade = saturate((dist - nearStart) / nearFade) * saturate((min(box.x, box.z) * 0.5 - dist) / 4.0);
                 half3 light = _GTR_RainColor.rgb + GTR_LightsAtPoint(p) * 0.6;
                 half head = lerp(1.0, 0.35, input.corner.y);
                 o.color = half4(light, _GTR_RainColor.a * fade * head);

@@ -14,6 +14,8 @@ namespace GTR.Tracks
         [SerializeField] private float lengthMeters;
         [SerializeField] private float roadHalfWidth = 6f;
         [SerializeField] private Vector3[] centreline = new Vector3[0];
+        [Tooltip("Banking at each centreline point: rise per metre to the right (empty = flat).")]
+        [SerializeField] private float[] banking = new float[0];
 
         public string TrackName => trackName;
         public string LayoutName => layoutName;
@@ -29,7 +31,21 @@ namespace GTR.Tracks
             lengthMeters = length;
             roadHalfWidth = halfWidth;
             centreline = points;
+            banking = new float[0];
             _distance = null;
+        }
+
+        /// <summary>Banking per centreline point, as the rise per metre to the right (null = flat).</summary>
+        public void SetBanking(float[] rise)
+        {
+            banking = rise != null && rise.Length == centreline.Length ? (float[])rise.Clone() : new float[0];
+        }
+
+        /// <summary>Rise per metre to the right of the centreline at a point (0 on a flat road).</summary>
+        public float BankAt(int index)
+        {
+            int n = banking.Length;
+            return n == 0 || n != centreline.Length ? 0f : banking[((index % n) + n) % n];
         }
 
         private float[] _distance;

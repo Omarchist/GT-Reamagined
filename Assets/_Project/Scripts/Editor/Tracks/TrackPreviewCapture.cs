@@ -51,6 +51,49 @@ namespace GTR.EditorTools.Tracks
             EditorUtility.RevealInFinder(OutputDir);
         }
 
+        [MenuItem("GTR/Tracks/Saltwind Bay/Capture Previews Of All Layouts", priority = 60)]
+        public static void CaptureSaltwind()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            CaptureLayouts(SaltwindBay.Create());
+            EditorUtility.RevealInFinder(OutputDir);
+        }
+
+        [MenuItem("GTR/Tracks/Red Mesa Speedway/Capture Previews Of All Layouts", priority = 60)]
+        public static void CaptureRedMesa()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            CaptureLayouts(RedMesaSpeedway.Create());
+            EditorUtility.RevealInFinder(OutputDir);
+        }
+
+        /// <summary>
+        /// Command-line entry point: build every layout of the venues named by -gtrTracks (comma-separated
+        /// asset keys, e.g. SaltwindBay,RedMesaSpeedway; default all), capture them and quit.
+        /// </summary>
+        public static void BuildAndCaptureAll()
+        {
+            int exitCode = 0;
+            try
+            {
+                string only = null;
+                string[] args = System.Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-gtrTracks") only = args[i + 1];
+                foreach (CircuitSpec spec in Circuits.All())
+                {
+                    if (only != null && System.Array.IndexOf(only.Split(','), spec.AssetKey) < 0) continue;
+                    CircuitBuilder.BuildLayouts(spec, null);
+                    CaptureLayouts(spec);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                exitCode = 1;
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(exitCode);
+        }
+
         /// <summary>Command-line entry point: build all Copperleaf Hills layouts, capture them and quit.</summary>
         public static void BuildAndCaptureCopperleaf()
         {

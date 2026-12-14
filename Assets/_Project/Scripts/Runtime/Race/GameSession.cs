@@ -59,6 +59,10 @@ namespace GTR.Race
         private const string PracticeKey = "GTR.Weekend.Practice";
         private const string QualifyingKey = "GTR.Weekend.Qualifying";
         private const string CameraKey = "GTR.Camera.View";
+        private const string MirrorsKey = "GTR.Camera.Mirrors";
+        private const string MusicVolumeKey = "GTR.Audio.Music";
+        private const string EffectsVolumeKey = "GTR.Audio.Effects";
+        private const string RaceMusicKey = "GTR.Audio.RaceMusic";
 
         /// <summary>How much faster than real time the clock can run during a drive (0 = it doesn't).</summary>
         public static readonly int[] ClockSpeeds = { 0, 10, 30, 60, 120 };
@@ -195,6 +199,34 @@ namespace GTR.Race
         {
             get => _assists ??= DrivingAssists.Load();
             set { _assists = value; _assists?.Save(); }
+        }
+
+        /// <summary>Working mirrors in the in-car view (one extra small render per frame).</summary>
+        public static bool Mirrors
+        {
+            get => PlayerPrefs.GetInt(MirrorsKey, 1) != 0;
+            set { PlayerPrefs.SetInt(MirrorsKey, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Music volume, 0..10.</summary>
+        public static int MusicVolume
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(MusicVolumeKey, 7), 0, 10);
+            set { PlayerPrefs.SetInt(MusicVolumeKey, Mathf.Clamp(value, 0, 10)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Engine, tyre, ambience and menu sound volume, 0..10.</summary>
+        public static int EffectsVolume
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(EffectsVolumeKey, 8), 0, 10);
+            set { PlayerPrefs.SetInt(EffectsVolumeKey, Mathf.Clamp(value, 0, 10)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Music while driving (the menus always have it, unless the volume is 0).</summary>
+        public static bool RaceMusic
+        {
+            get => PlayerPrefs.GetInt(RaceMusicKey, 1) != 0;
+            set { PlayerPrefs.SetInt(RaceMusicKey, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         /// <summary>240 = classic, 480 = sharp.</summary>

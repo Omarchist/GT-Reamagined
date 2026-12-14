@@ -70,6 +70,7 @@ namespace GTR.Vehicles
             var vehicle = root.AddComponent<VehicleController>();
             vehicle.Initialize(spec, input, assists ?? DrivingAssists.Load());
             root.AddComponent<CarLamps>().Configure(bounds);
+            root.AddComponent<GTR.Audio.CarAudio>();
 
             root.transform.SetPositionAndRotation(position, rotation);
             body.position = position;

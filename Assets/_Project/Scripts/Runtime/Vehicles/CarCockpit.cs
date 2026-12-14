@@ -23,6 +23,15 @@ namespace GTR.Vehicles
         public Color needle = new Color(0.98f, 0.42f, 0.1f);
     }
 
+    /// <summary>A mirror's glass in model space: centre, facing (towards the driver) and size in metres.</summary>
+    [Serializable]
+    public class CockpitMirror
+    {
+        public Vector3 centre;
+        public Vector3 normal = Vector3.back;
+        public Vector2 size = new Vector2(0.12f, 0.07f);
+    }
+
     /// <summary>
     /// The cockpit of a car model, written by the Blender generator next to the model as
     /// &lt;id&gt;_Cockpit.json (see docs/INTERIORS.md). Model space: metres, +Z forward, +Y up.
@@ -48,6 +57,8 @@ namespace GTR.Vehicles
         public Vector3 mirrorCentre;
         public Vector3 mirrorNormal = Vector3.back;
         public Vector2 mirrorSize = new Vector2(0.22f, 0.05f);
+        [Tooltip("Door mirror glass, left then right (empty on cars without door mirrors).")]
+        public CockpitMirror[] doorMirrors = Array.Empty<CockpitMirror>();
         public bool shiftLight;
         public Vector3 shiftLightCentre;
         public float shiftLightRpm = 7000f;
@@ -88,9 +99,18 @@ namespace GTR.Vehicles
         private Renderer _shift;
         private Material _shiftOn, _shiftOff;
         private readonly List<Material> _materials = new List<Material>();
+        private CarMirrors _mirrors;
         private float _boost;
         private float _wheelAngle;
         private bool _snap = true;
+
+        private static int _viewedCount;
+
+        /// <summary>True while any camera is in any car (rain leaves the cabin alone, for one).</summary>
+        public static bool AnyViewed => _viewedCount > 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _viewedCount = 0;
 
         public CockpitData Data => data;
         public Transform SteeringWheel => steeringWheel;
@@ -124,6 +144,8 @@ namespace GTR.Vehicles
 
         private void OnDestroy()
         {
+            if (Viewed) _viewedCount = Mathf.Max(0, _viewedCount - 1);
+            _viewers.Clear();
             foreach (Material m in _materials)
             {
                 if (m == null) continue;
@@ -141,8 +163,10 @@ namespace GTR.Vehicles
         public void SetViewed(object viewer, bool viewed)
         {
             if (viewer == null) return;
+            bool wasViewed = Viewed;
             bool changed = viewed ? _viewers.Add(viewer) : _viewers.Remove(viewer);
             if (!changed) return;
+            if (Viewed != wasViewed) _viewedCount = Mathf.Max(0, _viewedCount + (Viewed ? 1 : -1));
             if (viewed && _viewers.Count == 1) _snap = true;
             ApplyVisibility();
         }
@@ -153,6 +177,10 @@ namespace GTR.Vehicles
             foreach (Renderer r in interior) if (r != null) r.enabled = on;
             if (on && _gaugeRoot == null) BuildNeedles();
             if (_gaugeRoot != null) _gaugeRoot.SetActive(on);
+            // Live mirrors only while someone sits in the car, and only if the player wants them.
+            bool mirrors = on && CarMirrors.Enabled && Application.isPlaying;
+            if (mirrors && _mirrors == null) _mirrors = CarMirrors.Create(this);
+            if (_mirrors != null) _mirrors.SetActive(mirrors);
             if (on) UpdateCockpit(0f);
         }
 

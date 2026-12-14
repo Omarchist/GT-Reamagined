@@ -226,7 +226,7 @@ car(
 
 # ------------------------------------------------------------------ Velloro Aurea V12
 # Italian mid-engine wedge: pop-up lamps, side intakes, louvred engine deck.
-car(
+AUREA = car(
     id="velloro_aurea_v12", make="Velloro", model="Aurea V12", year=1995,
     klass="Supercar", drive="MR",
     notes="Mid-mounted 5.7 V12, rear-wheel drive, cab-forward wedge.",
@@ -373,6 +373,155 @@ car(
         dash=(0.22, 0.22, 0.23), dash2=(0.19, 0.19, 0.20), trim=(0.28, 0.28, 0.29), console=(0.20, 0.20, 0.21),
         seat=(0.14, 0.15, 0.20), seat_insert=(0.18, 0.20, 0.28), seat_pattern="confetti",
         seat_type="comfort", wheel_spokes=2, wheel_r=0.185, steer_ratio=18.0, rear_seats=True,
+    ),
+)
+
+
+# ------------------------------------------------------------------ Moriya Tsubame MR-T
+# Small Japanese mid-engine two-seater: pop-up lamps, side scoops, flat engine deck.
+car(
+    id="moriya_tsubame_mrt", make="Moriya", model="Tsubame MR-T", year=1991,
+    klass="Sports coupe", drive="MR",
+    notes="Mid-mounted 2.0 turbo four, rear-wheel drive, light and twitchy.",
+    length=4.17, width=1.70, height=1.235, wheelbase=2.40, front_overhang=0.92,
+    wheel_r=0.30, rim_frac=0.64, tyre_w=(0.195, 0.225), track=(1.47, 1.46),
+    sill_z=0.22, low_crease_z=0.37, floor_z=0.12,
+    nose_tip_w=0.72, nose_round=0.62, nose_round_pow=1.8, tail_tip_w=0.90, tail_round=0.36,
+    lip_z=0.16, bumper_mid_z=0.27, bumper_top_z=0.42, chin_back=0.05, nose_setback=0.14,
+    hood_front_z=0.55, hood_crown=0.025,
+    tail_lip_z=0.30, tail_mid_z=0.45, tail_btop_z=0.60, tail_setback=0.04, tail_top_z=0.92,
+    belt_front=0.54, belt_fw=0.67, belt_cowl=0.74, belt_rw=0.86, belt_tail=0.90,
+    cowl_dyf=-0.30, cowl_z=0.80, ws_sweep=0.12,
+    header_dyf=-1.18, header_sweep=0.06, roof_peak_dyf=-1.40,
+    roof_rear_dyr=0.66, deck_dyr=0.06, deck_sweep=0.08, deck_z=0.95,
+    roof_hw=(0.56, 0.54), rail_drop=0.05, rear_style="fast",
+    gb_in=0.09, pillar_color="black", dlo_rear_dyr=(0.62, 0.72),
+    door_front_dyf=-0.26, door_rear_dyf=-1.40,
+    side_intake=dict(y0=0.42, y1=0.82, z0=0.44, z1=0.70),
+    engine_louvers=True,
+    headlight="popup", headlight_box=(0.46, 0.78, 0.43, 0.48),
+    indicator="bumper", grille="none",
+    intake_box=(0.0, 0.50, 0.19, 0.30),
+    taillight="bar", taillight_box=(0.30, 0.86, 0.68, 0.82),
+    wing=dict(h=0.08, chord=0.20, span=1.42, dyr=-0.62, angle=5, uprights=0.62),
+    exhaust=dict(n=2, side="both", r=0.036, x=0.34),
+    rim_style="turbofan", rim_color=(0.80, 0.81, 0.83),
+    paint=(0.88, 0.22, 0.05), plate_text="MT 2091",
+    interior=dict(
+        rhd=True, layout="twin", speedo_max=260, tach_max=9, redline=7200,
+        small_gauges=("boost", "temp"), needle=(0.98, 0.36, 0.10),
+        seat=(0.07, 0.07, 0.08), seat_insert=(0.14, 0.14, 0.16), seat_pattern="stripes",
+        seat_accent=(0.80, 0.28, 0.06), rear_seats=False, wheel_r=0.175, steer_ratio=13.5,
+        seat_h=0.19, headroom=0.10,
+    ),
+)
+
+# ------------------------------------------------------------------ Calvesi Fulmine 16V Evo
+# Italian five-door rally hatch: boxy, wide flared arches, quad lamps, roof spoiler.
+car(
+    id="calvesi_fulmine_evo", make="Calvesi", model="Fulmine 16V Evo", year=1992,
+    klass="Rally hatch", drive="4WD",
+    notes="2.0 turbo four, permanent four-wheel drive, built to win rallies.",
+    length=3.90, width=1.77, height=1.38, wheelbase=2.48, front_overhang=0.72,
+    wheel_r=0.30, rim_frac=0.64, tyre_w=(0.205, 0.205), track=(1.50, 1.50),
+    flare_f=0.05, flare_r=0.05,
+    sill_z=0.27, low_crease_z=0.43, floor_z=0.16,
+    nose_tip_w=0.90, nose_round=0.30, tail_tip_w=0.94, tail_round=0.22,
+    lip_z=0.20, bumper_mid_z=0.33, bumper_top_z=0.50, chin_back=0.03, nose_setback=0.08,
+    hood_front_z=0.68, hood_bulge=0.03,
+    tail_lip_z=0.30, tail_mid_z=0.42, tail_btop_z=0.56, tail_setback=0.03, tail_top_z=0.92,
+    belt_front=0.69, belt_fw=0.74, belt_cowl=0.84, belt_rw=0.87, belt_tail=0.89,
+    cowl_dyf=-0.40, cowl_z=0.88, ws_sweep=0.06,
+    header_dyf=-1.18, header_sweep=0.04,
+    roof_rear_dyr=-0.30, deck_dyr=-0.56, deck_sweep=0.02, deck_z=0.92,
+    roof_hw=(0.58, 0.57), rail_drop=0.055, rear_style="hatch",
+    doors=4, door_front_dyf=-0.38, door_rear_dyf=-1.42, rear_door_rear_dyr=0.10,
+    bpillar_dyf=-1.45, bpillar_w=0.07, quarter_pillar_dyr=0.06, dlo_rear_dyr=(-0.32, -0.22),
+    headlight="twin_round", headlight_box=(0.34, 0.78, 0.55, 0.65),
+    indicator="outboard", grille="slats", grille_box=(0.0, 0.26, 0.56, 0.65),
+    intake_box=(0.0, 0.56, 0.22, 0.36), foglights=True, hood_vents=True,
+    taillight="blocks", taillight_box=(0.44, 0.82, 0.58, 0.78),
+    exhaust=dict(n=1, side="right", r=0.045, x=0.42),
+    stripes="rally", stripe_color=(0.94, 0.94, 0.92), paint2=(0.06, 0.18, 0.55),
+    rim_style="dish", rim_color=(0.92, 0.92, 0.90),
+    paint=(0.80, 0.06, 0.06), plate_text="CF 16V 92",
+    interior=dict(
+        rhd=False, layout="quad", speedo_max=240, tach_max=8, redline=6800,
+        small_gauges=("boost", "temp", "oil", "fuel"), needle=(0.98, 0.36, 0.10),
+        dial_face=(0.10, 0.10, 0.11),
+        seat=(0.08, 0.08, 0.09), seat_insert=(0.42, 0.06, 0.06), seat_pattern="pleats",
+        seat_type="bucket", rear_seats=True, wheel_r=0.18, wheel_spokes=3, steer_ratio=13.0,
+    ),
+)
+
+# ------------------------------------------------------------------ Halden Regent V8
+# British grand tourer: long hood, slim lamps, fastback 2+2 with wood and leather.
+car(
+    id="halden_regent_v8", make="Halden", model="Regent V8", year=1996,
+    klass="Grand tourer", drive="FR",
+    notes="5.3 V8, rear-wheel drive, hand-trimmed cabin, long-legged and heavy.",
+    length=4.76, width=1.86, height=1.30, wheelbase=2.70, front_overhang=0.96,
+    wheel_r=0.33, rim_frac=0.66, tyre_w=(0.245, 0.265), track=(1.55, 1.56),
+    sill_z=0.25, low_crease_z=0.40, floor_z=0.14,
+    nose_tip_w=0.70, nose_round=0.64, nose_round_pow=1.8, tail_tip_w=0.86, tail_round=0.52,
+    lip_z=0.18, bumper_mid_z=0.31, bumper_top_z=0.47, chin_back=0.06, nose_setback=0.22,
+    hood_front_z=0.62, hood_crown=0.035, hood_bulge=0.02,
+    tail_lip_z=0.32, tail_mid_z=0.46, tail_btop_z=0.62, tail_setback=0.06, tail_top_z=0.94,
+    belt_front=0.62, belt_fw=0.73, belt_cowl=0.80, belt_rw=0.86, belt_tail=0.88,
+    fender_peak_f=0.02, fender_peak_r=0.02,
+    cowl_dyf=-0.90, cowl_z=0.88, ws_sweep=0.12,
+    header_dyf=-1.74, header_sweep=0.06, roof_peak_dyf=-2.0,
+    roof_rear_dyr=0.48, deck_dyr=-0.52, deck_sweep=0.10, deck_z=0.95,
+    roof_hw=(0.58, 0.55), rail_drop=0.055, rear_style="fast",
+    dlo_rear_dyr=(0.30, 0.52), frame_w=0.016,
+    door_front_dyf=-0.56, door_rear_dyf=-1.84,
+    headlight="slim", headlight_box=(0.44, 0.82, 0.50, 0.56), headlight_slant=0.04,
+    indicator="bumper", grille="mesh", grille_box=(0.0, 0.26, 0.40, 0.52),
+    intake_box=(0.0, 0.40, 0.20, 0.30),
+    taillight="slim", taillight_box=(0.40, 0.84, 0.74, 0.84),
+    exhaust=dict(n=2, side="both", r=0.040, x=0.58),
+    rim_style="multispoke", rim_color=(0.84, 0.85, 0.87),
+    paint=(0.04, 0.22, 0.24), plate_text="R8 HLD",
+    interior=dict(
+        rhd=True, layout="quad", speedo_max=280, tach_max=7, redline=6000,
+        small_gauges=("oil", "temp", "fuel", "volt"), dial_face=(0.90, 0.87, 0.78),
+        dial_mark=(0.08, 0.07, 0.06), needle=(0.10, 0.10, 0.10),
+        seat=(0.62, 0.52, 0.36), seat_insert=(0.68, 0.58, 0.42), seat_pattern="pleats",
+        seat_type="comfort", wood=(0.30, 0.13, 0.05), wheel_rim=(0.32, 0.15, 0.06),
+        wheel_spokes=4, wheel_r=0.19, steer_ratio=16.0, rear_seats=True,
+        trim=(0.56, 0.47, 0.33), headliner=(0.66, 0.62, 0.54),
+    ),
+)
+
+# ------------------------------------------------------------------ Velloro Aurea GTR
+# The Aurea built for endurance GT racing: wide body, splitter, big wing, race livery.
+car(
+    **{k: v for k, v in AUREA.items() if k not in (
+        "id", "model", "klass", "notes", "width", "track", "wing", "paint", "plate_text",
+        "rim_style", "rim_color", "lip_z", "sill_z", "exhaust", "tyre_w", "interior", "flare_r",
+        "headlight", "headlight_box")},
+    id="velloro_aurea_gtr", model="Aurea GTR", klass="GT race car",
+    notes="Endurance racer: fixed lamps, wide arches, splitter, high wing, race livery.",
+    width=2.04, track=(1.66, 1.70), flare_f=0.05, flare_r=0.08, tyre_w=(0.29, 0.34),
+    lip_z=0.09, sill_z=0.18, side_skirt=0.04, splitter=0.06,
+    headlight="rect", headlight_box=(0.50, 0.80, 0.39, 0.45), headlight_slant=0.0,
+    wing=dict(h=0.22, chord=0.32, span=1.80, dyr=-0.56, angle=12, uprights=0.40, endplates=True,
+              color="black"),
+    exhaust=dict(n=2, side="both", r=0.05, x=0.24),
+    mirrors="race", plates=False,
+    rim_style="mesh", rim_color=(0.20, 0.20, 0.22),
+    paint=(0.96, 0.45, 0.04), paint2=(0.06, 0.06, 0.07), stripes="race",
+    stripe_color=(0.08, 0.08, 0.09), race_number=7, sun_strip="VELLORO",
+    livery_text="AUREA", plate_text="",
+    interior=dict(
+        rhd=False, layout="race", speedo_max=360, speedo_step=40, tach_max=10, redline=8400,
+        small_gauges=("oil", "temp"), needle=(1.0, 0.88, 0.15), dial_accent=(0.96, 0.45, 0.04),
+        dash=(0.07, 0.07, 0.075), dash2=(0.06, 0.06, 0.065), seat=(0.06, 0.06, 0.07),
+        seat_insert=(0.09, 0.09, 0.10), seat_pattern="race", seat_accent=(0.96, 0.45, 0.04),
+        seat_type="bucket", passenger_seat=False, rear_seats=False, stripped=True, radio=False,
+        cage=(0.10, 0.10, 0.11), extinguisher=True, shift_light=True,
+        wheel_r=0.16, wheel_rim=(0.19, 0.19, 0.20), wheel_mark=(0.98, 0.85, 0.10), steer_ratio=11.0,
+        seat_h=0.16, headroom=0.10,
     ),
 )
 

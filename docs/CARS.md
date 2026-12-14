@@ -1,6 +1,6 @@
 # Cars
 
-Ten fictional late-80s and 90s cars for the Phase 3 roster. Every make, model, badge and
+Fourteen fictional late-80s and 90s cars (ten from Phase 3, four added in Phase 9). Every make, model, badge and
 livery is made up for this game; the cars evoke a class of car without copying a real model.
 
 They are modelled in Blender by a Python generator in `Tools/Blender/cars`, so every car can
@@ -22,6 +22,10 @@ console racer with a bit more detail.
 | Ashcombe Kestrel 1.8 | 1991 | Roadster | FR | British racing green, black soft top, round lamps |
 | Arklund Fjell Turbo | 1993 | Estate | FR | Dark red wagon with roof rails |
 | Hoshiro Pico 1.3 | 1990 | City car | FF | Pale blue three-door, steel wheels, black bumpers |
+| Moriya Tsubame MR-T | 1991 | Sports coupe | MR | Orange mid-engine turbo two-seater, pop-up lamps, side scoops |
+| Calvesi Fulmine 16V Evo | 1992 | Rally hatch | 4WD | Red five-door with flared arches, quad lamps, rally stripe |
+| Halden Regent V8 | 1996 | Grand tourer | FR | Dark teal long-hood fastback, wood and tan leather inside |
+| Velloro Aurea GTR | 1995 | GT race car | MR | Endurance version of the Aurea: orange and black #7, high wing |
 
 Each car is about 3,800 to 4,300 triangles including its four 16-sided wheels and its cockpit
 (about 1,100 to 1,300 of those), with one 1024×1024 paint texture and one 1024×1024 interior
@@ -31,7 +35,7 @@ texture. The cockpits are described in [INTERIORS.md](INTERIORS.md).
 
 ```
 Tools/Blender/cars/build_cars.py        entry point
-Tools/Blender/cars/carlib/roster.py     the ten cars (one dictionary each)
+Tools/Blender/cars/carlib/roster.py     the cars (one dictionary each)
 Tools/Blender/cars/carlib/spec.py       every tunable parameter, with defaults
 Tools/Blender/cars/carlib/shape.py      body and greenhouse loft
 Tools/Blender/cars/carlib/parts.py      wheels, mirrors, wings, exhausts, scoops, rails

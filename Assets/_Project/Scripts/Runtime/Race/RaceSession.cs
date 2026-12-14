@@ -163,6 +163,7 @@ namespace GTR.Race
             string trackName = _track != null ? _track.DisplayName : SceneManager.GetActiveScene().name;
             _hud = new GameObject("HUD").AddComponent<RaceHud>();
             _hud.Build(_camera, _car, _track != null ? _laps : null, trackName);
+            _hud.Follow(chaseCamera);
 
             ConfigureWeather();
 

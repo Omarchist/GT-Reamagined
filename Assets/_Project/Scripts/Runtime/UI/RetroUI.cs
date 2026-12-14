@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GTR.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -164,7 +165,13 @@ namespace GTR.UI
         public static bool Left => StickPressed(Vector2Int.left) || Key(k => k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame, g => g.dpad.left.wasPressedThisFrame || g.leftShoulder.wasPressedThisFrame);
         public static bool Right => StickPressed(Vector2Int.right) || Key(k => k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame, g => g.dpad.right.wasPressedThisFrame || g.rightShoulder.wasPressedThisFrame);
         public static bool Confirm => Key(k => k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame, g => g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame);
-        public static bool Back => Key(k => k.escapeKey.wasPressedThisFrame || k.backspaceKey.wasPressedThisFrame, g => g.buttonEast.wasPressedThisFrame);
+        public static bool Back => PlayBack(Key(k => k.escapeKey.wasPressedThisFrame || k.backspaceKey.wasPressedThisFrame, g => g.buttonEast.wasPressedThisFrame));
+        private static bool PlayBack(bool pressed)
+        {
+            if (pressed) GameAudio.Ui(UiSound.Back);
+            return pressed;
+        }
+
         public static bool MouseClicked => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
         public static bool MouseMoved => Mouse.current != null && Mouse.current.delta.ReadValue().sqrMagnitude > 0.5f;
     }
@@ -271,10 +278,10 @@ namespace GTR.UI
             Row current = _rows[Mathf.Clamp(Selected, 0, _rows.Count - 1)];
             if (current.Change != null)
             {
-                if (MenuInput.Left) current.Change(-1);
-                if (MenuInput.Right) current.Change(1);
+                if (MenuInput.Left) { current.Change(-1); GameAudio.Ui(UiSound.Change); }
+                if (MenuInput.Right) { current.Change(1); GameAudio.Ui(UiSound.Change); }
             }
-            if (MenuInput.Confirm && IsEnabled(current)) current.Confirm?.Invoke();
+            if (MenuInput.Confirm && IsEnabled(current)) Activate(current);
 
             if (RetroUI.TryGetPointer(_camera, out Vector2 pointer))
             {
@@ -283,15 +290,23 @@ namespace GTR.UI
                     if (!_rows[i].Rect.gameObject.activeSelf) continue;
                     if (!RectTransformUtility.RectangleContainsScreenPoint(_rows[i].Rect, pointer, _camera)) continue;
                     if (MenuInput.MouseMoved) Selected = i;
-                    if (MenuInput.MouseClicked && i == Selected && IsEnabled(_rows[i])) _rows[i].Confirm?.Invoke();
+                    if (MenuInput.MouseClicked && i == Selected && IsEnabled(_rows[i])) Activate(_rows[i]);
                 }
             }
 
             Refresh();
         }
 
+        private static void Activate(Row row)
+        {
+            if (row.Confirm == null) return;
+            GameAudio.Ui(row.Change != null ? UiSound.Change : row.Label == "Back" ? UiSound.Back : UiSound.Confirm);
+            row.Confirm();
+        }
+
         private void Move(int direction)
         {
+            if (_rows.Count > 1) GameAudio.Ui(UiSound.Move);
             for (int tries = 0; tries < _rows.Count; tries++)
             {
                 Selected = (Selected + direction + _rows.Count) % _rows.Count;

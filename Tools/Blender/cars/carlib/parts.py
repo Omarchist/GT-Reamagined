@@ -142,6 +142,13 @@ def build_mirrors(shape):
     }
     for key, (q, kind) in quads.items():
         md.f([pts[c] for c in q], kind)
+    # The glass (the -y face) for the live mirrors in the game: centre, width and height of the
+    # right-hand one; the left is its mirror image. The face narrows towards the car, so use its
+    # average height, and keep a little frame showing round the edge.
+    h_glass = h_out * (1.0 + 0.8) / 2
+    shape.door_mirror = dict(
+        centre=((x_mid + x_out) / 2, y_m - d_out / 2, z0 + h_out / 2),
+        w=(x_out - x_mid) - 0.014, h=h_glass - 0.012)
     # stalk from the window corner to the housing
     zc = z0 + h_out * 0.35
     box(md, x_in, x_mid + 0.005, y_m - 0.02, y_m + 0.025, zc - 0.018, zc + 0.018, K_MIRROR,

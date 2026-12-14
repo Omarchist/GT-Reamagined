@@ -16,6 +16,7 @@ namespace GTR.Weather
         private static readonly int BoxId = Shader.PropertyToID("_GTR_RainBox");
         private static readonly int WindId = Shader.PropertyToID("_GTR_RainWind");
         private static readonly int ColorId = Shader.PropertyToID("_GTR_RainColor");
+        private static readonly int NearId = Shader.PropertyToID("_GTR_RainNear");
 
         private MeshRenderer _renderer;
         private Mesh _mesh;
@@ -44,8 +45,10 @@ namespace GTR.Weather
 
         /// <param name="amount">Rain, 0..1.</param>
         /// <param name="shelter">1 under a roof (tunnel, gantry): no drops.</param>
-        public void Apply(float amount, float shelter, Vector3 wind, Color color)
+        /// <param name="inCar">The camera is in a car's cockpit: no drops close to it.</param>
+        public void Apply(float amount, float shelter, Vector3 wind, Color color, bool inCar = false)
         {
+            Shader.SetGlobalVector(NearId, inCar ? new Vector4(3.2f, 2.5f, 0f, 0f) : new Vector4(0.7f, 1.5f, 0f, 0f));
             bool on = amount > 0.005f && shelter < 0.99f;
             if (_renderer != null) _renderer.enabled = on;
             // Light rain: fewer, slower, shorter drops. Heavy: all of them.

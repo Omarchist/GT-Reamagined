@@ -19,6 +19,10 @@ namespace GTR.Career
         public const string CopperleafWest = "CopperleafHills_West";
         public const string CopperleafOriginal = "CopperleafHills_Original";
         public const string CopperleafGP = "CopperleafHills_GP";
+        public const string SaltwindHarbour = "SaltwindBay_Harbour";
+        public const string SaltwindGP = "SaltwindBay_GP";
+        public const string RedMesaOval = "RedMesaSpeedway_Oval";
+        public const string RedMesaRoad = "RedMesaSpeedway_Road Course";
         public const string TestOval = "TestTrack";
 
         public const int StartingCredits = 15000;
@@ -44,6 +48,22 @@ namespace GTR.Career
                 Blurb = "The factory test oval, opened up for flat-out club racing.",
             }
             .Track(TestOval, 3),
+
+            new CareerRegion
+            {
+                Id = "saltwind", Name = "Saltwind Coast", Level = 4,
+                Blurb = "Summer by the sea: the promenade, a lighthouse headland and the old town.",
+            }
+            .Track(SaltwindHarbour, 4)
+            .Track(SaltwindGP, 6),
+
+            new CareerRegion
+            {
+                Id = "redmesa", Name = "Red Mesa", Level = 7,
+                Blurb = "A desert speedway under the mesas: banked and flat out, or twisting through the infield.",
+            }
+            .Track(RedMesaOval, 7)
+            .Track(RedMesaRoad, 8),
         };
 
         private static readonly CarRules Max150 = new CarRules { MaxPowerPS = 150f };
@@ -127,6 +147,59 @@ namespace GTR.Career
                 Format = WeekendFormat.FullWeekend, PracticeMinutes = 10, QualifyingMinutes = 10,
             },
 
+            // ---- Saltwind Coast
+            new CareerEvent
+            {
+                Id = "harbour_sprint", Name = "Harbour Sprint", RegionId = "saltwind", Scene = SaltwindHarbour, Level = 4,
+                Laps = 3, Opponents = 7, Difficulty = AIDifficulty.Medium, Rules = Max250, Prize = 13000, Xp = 1400,
+            },
+            new CareerEvent
+            {
+                Id = "promenade_classic", Name = "Promenade Classic", RegionId = "saltwind", Scene = SaltwindHarbour, Level = 5,
+                Laps = 4, Opponents = 7, Difficulty = AIDifficulty.Medium, Rules = new CarRules { MaxPowerPS = 200f, RoadCarsOnly = true },
+                Time = TimeOfDay.Dusk, Prize = 15000, Xp = 1600,
+            },
+            new CareerEvent
+            {
+                Id = "lighthouse_trophy", Name = "Lighthouse Trophy", RegionId = "saltwind", Scene = SaltwindGP, Level = 6,
+                Laps = 3, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max350, Prize = 24000, Xp = 2400,
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 5,
+            },
+            new CareerEvent
+            {
+                Id = "saltwind_night", Name = "Saltwind Night Race", RegionId = "saltwind", Scene = SaltwindGP, Level = 10,
+                Laps = 5, Opponents = 7, Difficulty = AIDifficulty.Hard, Time = TimeOfDay.Night, ChangingWeather = true,
+                Prize = 46000, Xp = 4400,
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 5, QualifyingMinutes = 8,
+            },
+
+            // ---- Red Mesa
+            new CareerEvent
+            {
+                Id = "mesa_500", Name = "Mesa 500", RegionId = "redmesa", Scene = RedMesaOval, Level = 7,
+                Laps = 8, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max350, Prize = 26000, Xp = 2600,
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 3,
+            },
+            new CareerEvent
+            {
+                Id = "infield_challenge", Name = "Infield Challenge", RegionId = "redmesa", Scene = RedMesaRoad, Level = 8,
+                Laps = 4, Opponents = 7, Difficulty = AIDifficulty.Hard, Rules = Max300, Prize = 28000, Xp = 2800,
+            },
+            new CareerEvent
+            {
+                Id = "desert_dusk", Name = "Desert Dusk Duel", RegionId = "redmesa", Scene = RedMesaRoad, Level = 11,
+                Laps = 6, Opponents = 7, Difficulty = AIDifficulty.Expert, Rules = new CarRules { RoadCarsOnly = true },
+                Time = TimeOfDay.Dusk, ClockIndex = 2, Prize = 64000, Xp = 5200,
+                Format = WeekendFormat.FullWeekend, PracticeMinutes = 5, QualifyingMinutes = 8,
+            },
+            new CareerEvent
+            {
+                Id = "mesa_night_oval", Name = "Red Mesa Night Oval", RegionId = "redmesa", Scene = RedMesaOval, Level = 13,
+                Laps = 15, Opponents = 7, Difficulty = AIDifficulty.Expert, Time = TimeOfDay.Night,
+                Prize = 80000, Xp = 6500,
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 5,
+            },
+
             // ---- Proving Grounds
             new CareerEvent
             {
@@ -174,10 +247,23 @@ namespace GTR.Career
                 Format = WeekendFormat.FullWeekend, PracticeMinutes = 5, QualifyingMinutes = 8,
             }
             .Round(CopperleafOriginal, 4)
-            .Round(CopperleafWest, 4, TimeOfDay.Dusk)
-            .Round(TestOval, 10, TimeOfDay.Night)
+            .Round(SaltwindGP, 4, TimeOfDay.Dusk)
+            .Round(RedMesaOval, 10, TimeOfDay.Night)
             .Round(CopperleafEast, 5, TimeOfDay.Day, WeatherKind.HeavyRain)
+            .Round(RedMesaRoad, 4)
             .Round(CopperleafGP, 5),
+
+            new CareerChampionship
+            {
+                Id = "coast_to_desert", Name = "Coast to Desert Cup", RegionId = "saltwind", Level = 8,
+                Difficulty = AIDifficulty.Hard, Rules = Max300, RoundPrize = 20000, RoundXp = 2000,
+                Bonus = new[] { 80000, 40000, 24000 }, GiftCarId = "calvesi_fulmine_evo",
+                Format = WeekendFormat.QualifyingAndRace, QualifyingMinutes = 4,
+            }
+            .Round(SaltwindHarbour, 4)
+            .Round(RedMesaRoad, 3)
+            .Round(SaltwindGP, 3, TimeOfDay.Day, WeatherKind.LightRain)
+            .Round(RedMesaOval, 8, TimeOfDay.Dusk),
         };
 
         /// <summary>Level-up gifts. Levels not listed give credits (see <see cref="RewardFor"/>).</summary>
@@ -191,6 +277,7 @@ namespace GTR.Career
             new LevelReward { Level = 10, CarId = "hoshiro_raiden_rs" },
             new LevelReward { Level = 13, CarId = "tetsuda_kaze_gtt" },
             new LevelReward { Level = 16, CarId = "tetsuda_kaze_rc" },
+            new LevelReward { Level = 20, CarId = "velloro_aurea_gtr" },
         };
 
         /// <summary>Dealership: price and the level a car goes on sale. Unlisted cars get a price from their power.</summary>
@@ -206,6 +293,10 @@ namespace GTR.Career
             new CarDeal { CarId = "tetsuda_kaze_gtt", Price = 79000, Level = 6 },
             new CarDeal { CarId = "velloro_aurea_v12", Price = 260000, Level = 10 },
             new CarDeal { CarId = "tetsuda_kaze_rc", Price = 420000, Level = 12 },
+            new CarDeal { CarId = "moriya_tsubame_mrt", Price = 44000, Level = 4 },
+            new CarDeal { CarId = "calvesi_fulmine_evo", Price = 48000, Level = 4 },
+            new CarDeal { CarId = "halden_regent_v8", Price = 98000, Level = 7 },
+            new CarDeal { CarId = "velloro_aurea_gtr", Price = 560000, Level = 14 },
         };
 
         // ------------------------------------------------------------ lookups

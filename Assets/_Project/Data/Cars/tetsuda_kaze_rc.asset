@@ -30,6 +30,9 @@ MonoBehaviour:
   idleRpm: 1200
   redlineRpm: 8200
   engineInertia: 0.08
+  cylinders: 6
+  engineLayout: 0
+  turbo: 1
   gearRatios:
   - 2.8
   - 2.05

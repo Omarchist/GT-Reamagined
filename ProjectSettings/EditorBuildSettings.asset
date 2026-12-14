@@ -10,16 +10,28 @@ EditorBuildSettings:
     guid: 4cd14c46a5005a0e78937cc28ba675c7
   - enabled: 1
     path: Assets/_Project/Scenes/Tracks/CopperleafHills_Original.unity
-    guid: 3a6b4aed0e506c5e9a1d6ec4f279072f
+    guid: 1659c5e85aaddffba828d950a06daf5a
   - enabled: 1
     path: Assets/_Project/Scenes/Tracks/CopperleafHills_GP.unity
-    guid: 90891a303d6755fdfa6d793be87f762d
+    guid: 8fcc2b155c8464b4c8beb921d63c7472
   - enabled: 1
     path: Assets/_Project/Scenes/Tracks/CopperleafHills_East.unity
-    guid: 6bfdd446d1cef787b9b93c6f5e68aef3
+    guid: 4d34392924b68607c81968c1c20d5175
   - enabled: 1
     path: Assets/_Project/Scenes/Tracks/CopperleafHills_West.unity
-    guid: 198d6b7c600f0df7497d675a8d8cfbce
+    guid: 9b15397cecc1506809a0bfdf2e11dc11
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tracks/SaltwindBay_GP.unity
+    guid: 1b387423601c6a14dbb785b9cc8c9290
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tracks/SaltwindBay_Harbour.unity
+    guid: 24e420db31ae20d948f437fbb5e2cc00
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tracks/RedMesaSpeedway_Oval.unity
+    guid: 28880a7c619c62229951b394778d67b3
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tracks/RedMesaSpeedway_Road Course.unity
+    guid: c51be96878e047c83b18bbc98165762e
   - enabled: 1
     path: Assets/_Project/Scenes/TestTrack.unity
     guid: dd137fe09a86c4b478c973347629a52c

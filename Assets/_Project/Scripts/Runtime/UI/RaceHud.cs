@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GTR.Cameras;
 using GTR.Race;
 using GTR.Vehicles;
 using GTR.Weather;
@@ -21,6 +22,10 @@ namespace GTR.UI
         private Canvas _canvas;
 
         private Text _speed, _gear, _lap, _time, _last, _best, _message;
+        private RectTransform _cluster, _compact;
+        private Text _compactSpeed, _compactGear;
+        private ChaseCamera _chase;
+        private bool _inCar, _layoutSet;
         private Text _abs, _tcs, _esc, _box;
         private Image[] _rev;
         private float _messageTimer;
@@ -48,6 +53,7 @@ namespace GTR.UI
             // --- Bottom right: rev bar, speed, gear
             RectTransform cluster = RetroUI.Box(root, "Cluster", new Vector2(1f, 0f), new Vector2(-8f, 8f), new Vector2(150f, 58f));
             RetroUI.Panel(cluster, RetroUI.PanelColor);
+            _cluster = cluster;
 
             // The bar spans the cluster's inner width. Each segment is a fraction of it and fills its
             // full height, so all segments share the same top and bottom edges at any screen size.
@@ -70,6 +76,19 @@ namespace GTR.UI
             RectTransform gearBox = RetroUI.Box(cluster, "GearBox", new Vector2(1f, 0f), new Vector2(-6f, 6f), new Vector2(26f, 30f));
             RetroUI.Panel(gearBox, new Color(0f, 0f, 0f, 0.6f));
             _gear = RetroUI.Label(RetroUI.Rect(gearBox, "Gear", Vector2.zero, Vector2.one), "1", 24, RetroUI.Accent, TextAnchor.MiddleCenter);
+
+            // --- In-car view: the dials on the dash show the revs, so just speed and gear, top right,
+            // under the car and track names and clear of the dashboard.
+            _compact = RetroUI.Box(root, "Compact Cluster", new Vector2(1f, 1f), new Vector2(-8f, -60f), new Vector2(84f, 24f));
+            RetroUI.Panel(_compact, RetroUI.PanelColor);
+            _compactSpeed = RetroUI.Label(RetroUI.Rect(_compact, "Speed", Vector2.zero, new Vector2(0f, 1f), new Vector2(2f, 1f), new Vector2(42f, 0f)),
+                "0", 16, RetroUI.Ink, TextAnchor.MiddleRight);
+            RetroUI.Label(RetroUI.Rect(_compact, "Unit", Vector2.zero, new Vector2(0f, 1f), new Vector2(45f, 3f), new Vector2(64f, 0f)),
+                "km/h", 7, RetroUI.Dim, TextAnchor.LowerLeft);
+            RectTransform compactGear = RetroUI.Rect(_compact, "GearBox", new Vector2(1f, 0f), Vector2.one, new Vector2(-19f, 3f), new Vector2(-3f, -3f));
+            RetroUI.Panel(compactGear, new Color(0f, 0f, 0f, 0.6f));
+            _compactGear = RetroUI.Label(RetroUI.Rect(compactGear, "Gear", Vector2.zero, Vector2.one), "1", 14, RetroUI.Accent, TextAnchor.MiddleCenter);
+            _compact.gameObject.SetActive(false);
 
             // --- Bottom left: assists
             RectTransform aids = RetroUI.Box(root, "Assists", new Vector2(0f, 0f), new Vector2(8f, 8f), new Vector2(120f, 14f));
@@ -111,6 +130,26 @@ namespace GTR.UI
             RectTransform rect = RetroUI.Rect(parent, $"Row{row}", new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(6f, -(row + 1) * 12f - 2f), new Vector2(-6f, -row * 12f - 2f));
             return RetroUI.Label(rect, string.Empty, size, color, TextAnchor.MiddleLeft);
+        }
+
+        /// <summary>Follows the driving camera, so the in-car view gets the compact speed readout.</summary>
+        public void Follow(ChaseCamera chase)
+        {
+            _chase = chase;
+            ApplyLayout();
+        }
+
+        /// <summary>True while the in-car view's compact readout is shown.</summary>
+        public bool CompactCluster => _inCar;
+
+        private void ApplyLayout()
+        {
+            bool inCar = _chase != null && _chase.isActiveAndEnabled && _chase.CurrentMode == ChaseCamera.Mode.Cockpit;
+            if (inCar == _inCar && _layoutSet) return;
+            _inCar = inCar;
+            _layoutSet = true;
+            if (_cluster != null) _cluster.gameObject.SetActive(!inCar);
+            if (_compact != null) _compact.gameObject.SetActive(inCar);
         }
 
         /// <summary>Adds the position board for a quick race.</summary>
@@ -203,8 +242,15 @@ namespace GTR.UI
         {
             if (_car == null) return;
 
-            _speed.text = Mathf.RoundToInt(Mathf.Abs(_car.SpeedKmh)).ToString();
+            ApplyLayout();
+            string speed = Mathf.RoundToInt(Mathf.Abs(_car.SpeedKmh)).ToString();
+            _speed.text = speed;
             _gear.text = _car.GearLabel;
+            if (_inCar)
+            {
+                _compactSpeed.text = speed;
+                _compactGear.text = _car.GearLabel;
+            }
 
             CarSpec spec = _car.Spec;
             float fraction = Mathf.InverseLerp(spec.idleRpm * 0.5f, spec.redlineRpm, _car.EngineRpm);
