@@ -81,7 +81,11 @@ namespace GTR.Vehicles
         public Wheel[] Wheels => _wheels;
         public int Gear => _gear;
         public float EngineRpm => _engineRpm;
-        public float SpeedKmh => _body != null ? Vector3.Dot(_body.linearVelocity, transform.forward) * 3.6f : 0f;
+        public float SpeedKmh => Vector3.Dot(Velocity, transform.forward) * 3.6f;
+        /// <summary>The car's velocity: the rigidbody's, or the recorded one while a replay is shown.</summary>
+        public Vector3 Velocity => _replaying ? _replayVelocity : _body != null ? _body.linearVelocity : Vector3.zero;
+        /// <summary>A replay is moving the car instead of its physics (see <see cref="BeginReplay"/>).</summary>
+        public bool Replaying => _replaying;
         public float SteerAngle => _steer;
         public bool IsShifting => _shiftTimer > 0f;
         public bool AbsActive { get; private set; }
@@ -208,19 +212,19 @@ namespace GTR.Vehicles
 
         private void Update()
         {
-            if (_input == null) return;
+            if (_input == null || _replaying) return;
             if (_input.ShiftUpPressed) _pendingShift++;
             if (_input.ShiftDownPressed) _pendingShift--;
         }
 
         private void FixedUpdate()
         {
-            if (_initialized) Step(Time.fixedDeltaTime);
+            if (_initialized && !_replaying) Step(Time.fixedDeltaTime);
         }
 
         private void LateUpdate()
         {
-            if (!_initialized) return;
+            if (!_initialized || _replaying) return;
             UpdateVisuals(Time.deltaTime);
         }
 
@@ -708,6 +712,163 @@ namespace GTR.Vehicles
                 float drop = spec.droopTravel - (wheel.Grounded ? wheel.Compression : 0f);
                 Vector3 local = wheel.LocalPosition - Vector3.up * drop;
                 wheel.Visual.position = transform.TransformPoint(local);
+                wheel.Visual.rotation = transform.rotation * Quaternion.Euler(0f, wheel.SteerAngle, 0f) * Quaternion.Euler(_spin[i], 0f, 0f);
+            }
+        }
+
+        /// <summary>How far a wheel hangs below its rest position, in metres (for replays).</summary>
+        public float WheelDrop(int index)
+        {
+            Wheel wheel = _wheels[index];
+            return spec.droopTravel - (wheel.Grounded ? wheel.Compression : 0f);
+        }
+
+        // ------------------------------------------------------------ replays
+
+        private bool _replaying;
+        private Vector3 _replayVelocity;
+        private ReplaySave _save;
+
+        /// <summary>The car as it was when a replay took it over, put back when the replay ends.</summary>
+        private struct ReplaySave
+        {
+            public Vector3 Position, Velocity, AngularVelocity;
+            public Quaternion Rotation;
+            public bool Kinematic, Held;
+            public RigidbodyInterpolation Interpolation;
+            public CollisionDetectionMode Collisions;
+            public int Gear;
+            public float Rpm, Throttle, Brake, Steer, ShiftTimer;
+            public float[] Omega, Compression, LastCompression, Steering, Spin;
+            public bool[] Grounded;
+            public Vector3[] Contact;
+        }
+
+        /// <summary>
+        /// Hands the car to a replay: physics stops (the body goes kinematic) and
+        /// <see cref="ShowReplayPose"/> moves it. <see cref="EndReplay"/> puts it back exactly as it was.
+        /// </summary>
+        public void BeginReplay()
+        {
+            if (_replaying || !_initialized) return;
+            _save = new ReplaySave
+            {
+                Position = _body.position,
+                Rotation = _body.rotation,
+                Velocity = _body.isKinematic ? Vector3.zero : _body.linearVelocity,
+                AngularVelocity = _body.isKinematic ? Vector3.zero : _body.angularVelocity,
+                Kinematic = _body.isKinematic,
+                Interpolation = _body.interpolation,
+                Collisions = _body.collisionDetectionMode,
+                Held = Held,
+                Gear = _gear,
+                Rpm = _engineRpm,
+                Throttle = _throttle,
+                Brake = _brake,
+                Steer = _steer,
+                ShiftTimer = _shiftTimer,
+                Omega = new float[4],
+                Compression = new float[4],
+                LastCompression = new float[4],
+                Steering = new float[4],
+                Spin = (float[])_spin.Clone(),
+                Grounded = new bool[4],
+                Contact = new Vector3[4],
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                Wheel w = _wheels[i];
+                _save.Omega[i] = w.Omega;
+                _save.Compression[i] = w.Compression;
+                _save.LastCompression[i] = w.LastCompression;
+                _save.Steering[i] = w.SteerAngle;
+                _save.Grounded[i] = w.Grounded;
+                _save.Contact[i] = w.ContactPoint;
+            }
+            if (!_body.isKinematic)
+            {
+                _body.linearVelocity = Vector3.zero;
+                _body.angularVelocity = Vector3.zero;
+            }
+            _body.interpolation = RigidbodyInterpolation.None;
+            // Kinematic bodies only take speculative continuous collision detection.
+            _body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            _body.isKinematic = true;
+            Held = false;
+            _replaying = true;
+        }
+
+        /// <summary>Back to physics, exactly where and how fast the car was when the replay began.</summary>
+        public void EndReplay()
+        {
+            if (!_replaying) return;
+            _replaying = false;
+            transform.SetPositionAndRotation(_save.Position, _save.Rotation);
+            _body.position = _save.Position;
+            _body.rotation = _save.Rotation;
+            _body.isKinematic = _save.Kinematic;
+            _body.collisionDetectionMode = _save.Collisions;
+            if (!_body.isKinematic)
+            {
+                _body.linearVelocity = _save.Velocity;
+                _body.angularVelocity = _save.AngularVelocity;
+            }
+            _body.interpolation = _save.Interpolation;
+            Held = _save.Held;
+            _gear = _save.Gear;
+            _engineRpm = _save.Rpm;
+            _throttle = _save.Throttle;
+            _brake = _save.Brake;
+            _steer = _save.Steer;
+            _shiftTimer = _save.ShiftTimer;
+            for (int i = 0; i < 4; i++)
+            {
+                Wheel w = _wheels[i];
+                w.Omega = _save.Omega[i];
+                w.Compression = _save.Compression[i];
+                w.LastCompression = _save.LastCompression[i];
+                w.SteerAngle = _save.Steering[i];
+                w.Grounded = _save.Grounded[i];
+                w.ContactPoint = _save.Contact[i];
+                _spin[i] = _save.Spin[i];
+            }
+            UpdateVisuals(0f);
+        }
+
+        /// <summary>
+        /// Shows the car as a replay recorded it: where it was, the front wheels' steering, how far
+        /// each wheel hung, and the wheels turning at the recorded speed for <paramref name="dt"/>
+        /// seconds of replay (negative when rewinding). The lamps, spray and HUD read the rest.
+        /// </summary>
+        public void ShowReplayPose(Vector3 position, Quaternion rotation, Vector3 velocity, float steerLeft, float steerRight,
+            Vector4 drop, float omegaFront, float omegaRear, float rpm, int gear, float brake, float dt)
+        {
+            if (!_replaying) return;
+            transform.SetPositionAndRotation(position, rotation);
+            _body.position = position;
+            _body.rotation = rotation;
+            _replayVelocity = velocity;
+            _engineRpm = rpm;
+            _gear = gear;
+            _brake = brake;
+            _throttle = 0f;
+            _steer = 0.5f * (steerLeft + steerRight);
+
+            float radius = spec.wheelRadius > 0f ? spec.wheelRadius : 0.32f;
+            Vector3 up = transform.up;
+            for (int i = 0; i < 4; i++)
+            {
+                Wheel wheel = _wheels[i];
+                float hang = drop[i];
+                wheel.SteerAngle = i == 0 ? steerLeft : i == 1 ? steerRight : 0f;
+                wheel.Omega = i < 2 ? omegaFront : omegaRear;
+                wheel.Grounded = hang < spec.droopTravel - 0.002f;
+                wheel.Compression = Mathf.Max(0f, spec.droopTravel - hang);
+                _spin[i] = Mathf.Repeat(_spin[i] + wheel.Omega * dt * Mathf.Rad2Deg, 360f);
+                Vector3 centre = transform.TransformPoint(wheel.LocalPosition - Vector3.up * hang);
+                wheel.ContactPoint = centre - up * radius;
+                if (wheel.Visual == null) continue;
+                wheel.Visual.position = centre;
                 wheel.Visual.rotation = transform.rotation * Quaternion.Euler(0f, wheel.SteerAngle, 0f) * Quaternion.Euler(_spin[i], 0f, 0f);
             }
         }

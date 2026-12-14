@@ -31,6 +31,9 @@ namespace GTR.Cameras
 
         public Transform Target { get => target; set { target = value; SnapToTarget(); } }
         public Mode CurrentMode => mode;
+        /// <summary>Where the bumper and hood views sit on the car (car space); replays use the same.</summary>
+        public Vector3 BumperOffset => bumperOffset;
+        public Vector3 HoodOffset => hoodOffset;
 
         private void Start() => SnapToTarget();
 

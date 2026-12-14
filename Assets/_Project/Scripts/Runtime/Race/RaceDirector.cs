@@ -68,7 +68,7 @@ namespace GTR.Race
         /// <summary>Entrants in race order.</summary>
         public IReadOnlyList<RaceEntrant> Standings => _standings;
         public RaceEntrant Player { get; private set; }
-        public float RaceTime => State == Phase.Countdown ? 0f : Time.time - _startTime;
+        public float RaceTime => State == Phase.Countdown ? 0f : GameClock.Now - _startTime;
         public bool LeaderFinished => _finishers > 0;
 
         /// <summary>Countdown and start calls for the HUD: "3", "2", "1", "GO!".</summary>
@@ -116,7 +116,7 @@ namespace GTR.Race
         private void Go()
         {
             State = Phase.Racing;
-            _startTime = Time.time;
+            _startTime = GameClock.Now;
             foreach (RaceEntrant e in _entrants)
             {
                 e.Car.Held = false;
@@ -136,7 +136,7 @@ namespace GTR.Race
 
             e.Finished = true;
             e.FinishOrder = ++_finishers;
-            e.FinishTime = Time.time - _startTime;
+            e.FinishTime = GameClock.Now - _startTime;
 
             if (e.FinishOrder == 1)
             {

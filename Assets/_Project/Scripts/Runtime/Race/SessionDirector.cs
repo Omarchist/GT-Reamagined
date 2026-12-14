@@ -43,7 +43,7 @@ namespace GTR.Race
         public RaceEntrant Player { get; private set; }
         public float Length => _length;
         /// <summary>Seconds left on the session clock.</summary>
-        public float TimeLeft => State == Phase.Starting ? _length : Mathf.Max(0f, _length - (Time.time - _startTime));
+        public float TimeLeft => State == Phase.Starting ? _length : Mathf.Max(0f, _length - (GameClock.Now - _startTime));
         public bool FlagOut => State == Phase.Flag || State == Phase.Over;
 
         /// <summary>"PRACTICE", "GO!", "1 MINUTE", "CHEQUERED FLAG" and lap news for the HUD.</summary>
@@ -98,7 +98,7 @@ namespace GTR.Race
         private void Go()
         {
             State = Phase.Running;
-            _startTime = Time.time;
+            _startTime = GameClock.Now;
             foreach (RaceEntrant e in _entrants) e.Car.Held = false;
             Announce?.Invoke("GO!");
         }
@@ -141,7 +141,7 @@ namespace GTR.Race
         public void EndNow()
         {
             if (State == Phase.Over) return;
-            if (State == Phase.Starting) _startTime = Time.time;
+            if (State == Phase.Starting) _startTime = GameClock.Now;
             float timeLeft = TimeLeft;
             float paceFactor = PaceFactor();
             var random = new System.Random(Environment.TickCount);

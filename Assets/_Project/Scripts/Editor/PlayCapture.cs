@@ -4,6 +4,8 @@ using System.IO;
 using GTR.AI;
 using GTR.Career;
 using GTR.Race;
+using GTR.Rendering;
+using GTR.Replays;
 using GTR.UI;
 using GTR.Weather;
 using UnityEditor;
@@ -19,9 +21,12 @@ namespace GTR.EditorTools
     /// (the player's car on autopilot) through to the results, and short races at dawn, dusk
     /// and night, in rain and overcast, the career pages with a career race through to its
     /// rewards (on a throwaway career save), and a race weekend: practice and qualifying with
-    /// their timing and results, and the race from the grid qualifying set. Enters Play mode, renders the game camera
+    /// their timing and results, and the race from the grid qualifying set, and replays and photo mode:
+    /// photo mode from the pause menu, a race's replay under each camera, the replay menu, photo
+    /// mode's settings and filters, a saved photo, the replays list and a saved replay played from it
+    /// (replays saved to a scratch folder). Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
-    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend]
+    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend|replay]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
     /// </summary>
     public static class PlayCapture
@@ -52,6 +57,14 @@ namespace GTR.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             SessionState.SetString(OnlyKey, "weekend");
+            Start(DefaultDirectory(), false);
+        }
+
+        [MenuItem("GTR/Capture Replay Screenshots", priority = 24)]
+        public static void RunReplayMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            SessionState.SetString(OnlyKey, "replay");
             Start(DefaultDirectory(), false);
         }
 
@@ -122,6 +135,14 @@ namespace GTR.EditorTools
             {
                 Steps.Enqueue((0.1f, SaveRaceSettings));
                 Weekend();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
+            if (only == "replay")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                Replays();
                 Steps.Enqueue((0.1f, RestoreRaceSettings));
                 Steps.Enqueue((0.2f, Finish));
                 return;
@@ -237,6 +258,7 @@ namespace GTR.EditorTools
             Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
             Steps.Enqueue((2.0f, () => { }));
             Weekend();
+            Replays();
             Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
         }
@@ -322,6 +344,166 @@ namespace GTR.EditorTools
                 SceneManager.LoadScene(GameSession.MainMenuScene);
             }));
             Steps.Enqueue((2.0f, () => { }));
+        }
+
+        /// <summary>
+        /// Replays and photo mode on the shortest layout at dusk: photo mode from the pause menu
+        /// mid-race, then the race's replay from the results under the TV, side, aerial and hood
+        /// cameras, the replay menu, photo mode's settings, two filtered shots and a saved photo,
+        /// then the saved replay in the menu's list and played back from it. Replays go to a
+        /// scratch folder, never the player's own.
+        /// </summary>
+        private static void Replays()
+        {
+            string scratch = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "capture_replays"));
+            ReplayPlayer Replay() => Session() != null ? Session().Replay : null;
+
+            Steps.Enqueue((0.1f, () =>
+            {
+                if (Directory.Exists(scratch)) Directory.Delete(scratch, true);
+                ReplayData.FolderOverride = scratch;
+                CareerRun.Clear();
+                RaceWeekend.Clear();
+                GameSession.FromMenu = true;
+                GameSession.Mode = RaceMode.QuickRace;
+                GameSession.SelectedCarId = "hoshiro_raiden_rs";
+                GameSession.Opponents = 5;
+                GameSession.Laps = 1;
+                GameSession.Difficulty = AIDifficulty.Medium;
+                GameSession.Field = FieldChoice.Similar;
+                GameSession.Grid = GridStart.Back;
+                GameSession.TimeOfDay = TimeOfDay.Dusk;
+                GameSession.Weather = WeatherKind.Dry;
+                GameSession.ClockSpeedIndex = 0;
+                GameSession.ChangingWeather = false;
+                SceneManager.LoadScene(CaptureTrack());
+            }));
+            Steps.Enqueue((1.2f, () => Session()?.Autopilot(AISkill.For(AIDifficulty.Hard))));
+
+            // Photo mode from the pause menu, mid-race.
+            Steps.Enqueue((14f, () => Session()?.Pause(true)));
+            Steps.Enqueue((0.4f, () => Capture("50_pause_menu")));
+            Steps.Enqueue((0.1f, () => Session()?.OpenPhotoMode()));
+            Steps.Enqueue((0.4f, () => Capture("51_photo_mode_live")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                PhotoMode photo = Session()?.Photo;
+                if (photo == null) return;
+                photo.Apply(new PhotoMode.Settings { help = false, vignette = 1 });
+                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 140f, 6f, 5.5f, 38f);
+            }));
+            Steps.Enqueue((0.3f, () => Capture("52_photo_live_framed")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                Session()?.Photo?.Close();
+                Session()?.Pause(false);
+            }));
+
+            // The race's replay from the results.
+            Steps.Enqueue((0.1f, () => WaitUntil(() => Session() == null || Session().Results != null, 200f)));
+            Steps.Enqueue((1.0f, () => Capture("53_results_watch_replay")));
+            Steps.Enqueue((0.1f, () => Session()?.WatchReplay()));
+            Steps.Enqueue((0.3f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.SetCamera(ReplayCamera.Mode.TV);
+                r.Seek(0.02f);
+            }));
+            Steps.Enqueue((3.0f, () => Capture("54_replay_tv_start")));
+            Steps.Enqueue((0.1f, () => Replay()?.Seek(0.4f)));
+            Steps.Enqueue((2.5f, () => Capture("55_replay_tv")));
+            Steps.Enqueue((0.1f, () => Replay()?.Seek(0.62f)));
+            Steps.Enqueue((2.0f, () => Capture("56_replay_tv_b")));
+            Steps.Enqueue((0.1f, () => Replay()?.SetCamera(ReplayCamera.Mode.Side)));
+            Steps.Enqueue((1.0f, () => Capture("57_replay_side")));
+            Steps.Enqueue((0.1f, () => Replay()?.SetCamera(ReplayCamera.Mode.Aerial)));
+            Steps.Enqueue((1.5f, () => Capture("58_replay_aerial")));
+            Steps.Enqueue((0.1f, () => Replay()?.SetCamera(ReplayCamera.Mode.Hood)));
+            Steps.Enqueue((1.0f, () => Capture("59_replay_hood")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.SetCamera(ReplayCamera.Mode.TV);
+                r.SetPaused(true);
+                r.ShowMenu(true);
+            }));
+            Steps.Enqueue((0.5f, () => Capture("60_replay_menu")));
+
+            // Photo mode from the replay.
+            Steps.Enqueue((0.1f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.ShowMenu(false);
+                r.OpenPhotoMode();
+                r.Photo?.ShowSettings(true);
+            }));
+            Steps.Enqueue((0.5f, () => Capture("61_photo_settings")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                PhotoMode photo = Replay()?.Photo;
+                if (photo == null) return;
+                photo.ShowSettings(false);
+                photo.Apply(new PhotoMode.Settings { filter = 4, cinema = true, vignette = 1, help = false });
+                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 215f, 10f, 7f, 46f);
+            }));
+            Steps.Enqueue((0.4f, () => Capture("62_photo_sepia_cinema")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                PhotoMode photo = Replay()?.Photo;
+                if (photo == null) return;
+                photo.Apply(new PhotoMode.Settings { filter = 1, scanlines = 2, colour = 2, help = false });
+                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 60f, 2f, 4.5f, 50f, -8f);
+            }));
+            Steps.Enqueue((0.4f, () => Capture("63_photo_scanlines_9bit")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                PhotoMode photo = Replay()?.Photo;
+                if (photo == null) return;
+                photo.Apply(new PhotoMode.Settings { help = false });
+                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 160f, 12f, 7f, 40f);
+            }));
+            Steps.Enqueue((0.3f, () => Replay()?.Photo?.TakePhoto(Path.Combine(_dir, "64_photo_saved.png"))));
+            Steps.Enqueue((1.0f, () => Capture("65_photo_saved_toast")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.Photo?.Close();
+                r.Save();
+                r.Close();
+            }));
+            Steps.Enqueue((0.5f, () => Capture("66_back_to_results")));
+
+            // The replays list and the saved replay.
+            Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => Page("replays")));
+            Steps.Enqueue((0.5f, () => Capture("67_menu_replays")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                List<ReplayData> saved = ReplayData.List();
+                ReplayData data = saved.Count > 0 ? ReplayData.Load(saved[0].FilePath) : null;
+                if (data == null) { Debug.LogWarning("GTR: no saved replay to play"); return; }
+                ReplayRun.Pending = data;
+                SceneManager.LoadScene(data.TrackScene);
+            }));
+            Steps.Enqueue((2.5f, () =>
+            {
+                ReplayPlayer r = Replay();
+                if (r == null) return;
+                r.SetCamera(ReplayCamera.Mode.TV);
+                r.Seek(0.5f);
+            }));
+            Steps.Enqueue((2.0f, () => Capture("68_saved_replay")));
+            Steps.Enqueue((0.1f, () => Replay()?.Close()));
+            Steps.Enqueue((2.0f, () =>
+            {
+                ReplayRun.ReturnToList = false;
+                ReplayData.FolderOverride = null;
+                if (Directory.Exists(scratch)) Directory.Delete(scratch, true);
+            }));
         }
 
         /// <summary>A short quick race in some conditions: shots from the chase camera just after the start and from the bumper later.</summary>
@@ -547,6 +729,9 @@ namespace GTR.EditorTools
             {
                 screen.SetFloat("_ColorLevels", 32f);
                 screen.SetFloat("_DitherStrength", 1f);
+                // The game's own colour depth and photo mode's look, when it has them.
+                RetroCamera retro = cam.GetComponent<RetroCamera>();
+                if (retro != null) retro.ApplyTo(screen);
                 Graphics.Blit(_target, output, screen);
             }
             else Graphics.Blit(_target, output);

@@ -25,6 +25,24 @@ namespace GTR.UI
         private static Font _font;
         public static Font Font => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
+        private static Material _onTop;
+
+        /// <summary>
+        /// The default UI material, but drawn over everything: canvases sit just past the camera's
+        /// near plane, so a bonnet or a door right in front of an onboard or replay camera would
+        /// otherwise cover the HUD.
+        /// </summary>
+        public static Material OnTopMaterial
+        {
+            get
+            {
+                if (_onTop != null) return _onTop;
+                _onTop = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "GTR UI (on top)" };
+                _onTop.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+                return _onTop;
+            }
+        }
+
         public static Canvas CreateCanvas(Camera camera, string name, int sortingOrder)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -71,6 +89,7 @@ namespace GTR.UI
             var image = rect.gameObject.AddComponent<Image>();
             image.color = color;
             image.raycastTarget = false;
+            image.material = OnTopMaterial;
             return image;
         }
 
@@ -85,6 +104,7 @@ namespace GTR.UI
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.raycastTarget = false;
+            label.material = OnTopMaterial;
             if (shadow)
             {
                 var s = rect.gameObject.AddComponent<Shadow>();

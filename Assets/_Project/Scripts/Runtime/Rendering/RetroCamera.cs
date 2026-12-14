@@ -17,6 +17,11 @@ namespace GTR.Rendering
         private static readonly int AffineStartId = Shader.PropertyToID("_GTR_AffineStart");
         private static readonly int ColorLevelsId = Shader.PropertyToID("_ColorLevels");
         private static readonly int DitherStrengthId = Shader.PropertyToID("_DitherStrength");
+        private static readonly int SaturationId = Shader.PropertyToID("_Saturation");
+        private static readonly int TintId = Shader.PropertyToID("_Tint");
+        private static readonly int LiftId = Shader.PropertyToID("_Lift");
+        private static readonly int ScanlinesId = Shader.PropertyToID("_Scanlines");
+        private static readonly int VignetteId = Shader.PropertyToID("_Vignette");
 
         [Header("Resolution")]
         [Tooltip("Vertical resolution of the game image. 240 is classic; 480 is the 'hi-res' mode.")]
@@ -47,11 +52,36 @@ namespace GTR.Rendering
         private Camera _screenCamera;
         private Vector2Int _lastScreenSize;
 
+        private ScreenLook _look = ScreenLook.Normal;
+
         public int VerticalResolution
         {
             get => verticalResolution;
             set { verticalResolution = Mathf.Clamp(value, 120, 720); Rebuild(); }
         }
+
+        /// <summary>Colour levels per channel: 32 = 15-bit colour, 256 = full colour.</summary>
+        public int ColorLevels
+        {
+            get => colorLevels;
+            set => colorLevels = Mathf.Clamp(value, 2, 256);
+        }
+
+        public float DitherStrength
+        {
+            get => ditherStrength;
+            set => ditherStrength = Mathf.Clamp01(value);
+        }
+
+        /// <summary>Colour grading and screen effects (photo mode filters). <see cref="ScreenLook.Normal"/> changes nothing.</summary>
+        public ScreenLook Look
+        {
+            get => _look;
+            set => _look = value;
+        }
+
+        /// <summary>The low-resolution image the camera renders into (null while disabled).</summary>
+        public RenderTexture Target => _target;
 
         private void OnEnable()
         {
@@ -75,11 +105,53 @@ namespace GTR.Rendering
             var screen = new Vector2Int(Screen.width, Screen.height);
             if (screen != _lastScreenSize) Rebuild();
 
-            if (_screenMaterial != null)
-            {
-                _screenMaterial.SetFloat(ColorLevelsId, colorLevels);
-                _screenMaterial.SetFloat(DitherStrengthId, ditherStrength);
-            }
+            ApplyScreenSettings();
+        }
+
+        private void ApplyScreenSettings()
+        {
+            if (_screenMaterial != null) ApplyTo(_screenMaterial);
+        }
+
+        /// <summary>Sets a Retro Screen material to this camera's colour depth, dithering and look.</summary>
+        public void ApplyTo(Material material)
+        {
+            if (material == null) return;
+            material.SetFloat(ColorLevelsId, colorLevels);
+            material.SetFloat(DitherStrengthId, ditherStrength);
+            material.SetFloat(SaturationId, _look.Saturation);
+            material.SetColor(TintId, _look.Tint);
+            material.SetFloat(LiftId, _look.Lift);
+            material.SetFloat(ScanlinesId, _look.Scanlines);
+            material.SetFloat(VignetteId, _look.Vignette);
+        }
+
+        /// <summary>
+        /// The last frame as the player sees it (colour depth, dithering and screen effects
+        /// applied), scaled up by whole pixels. For photos; the caller destroys the texture.
+        /// </summary>
+        public Texture2D CaptureFrame(int upscale)
+        {
+            // Normally our own target; a capture tool may have pointed the camera somewhere else.
+            RenderTexture source = _camera != null && _camera.targetTexture != null ? _camera.targetTexture : _target;
+            if (source == null) return null;
+            upscale = Mathf.Clamp(upscale, 1, 8);
+            var output = new RenderTexture(source.width * upscale, source.height * upscale, 0) { name = "GTR Photo" };
+            output.Create();
+            ApplyScreenSettings();
+            if (_screenMaterial != null) Graphics.Blit(source, output, _screenMaterial);
+            else Graphics.Blit(source, output);
+
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = output;
+            var image = new Texture2D(output.width, output.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0);
+            image.Apply();
+            // Blit leaves the output active; don't release it while it's still bound.
+            RenderTexture.active = previous == output ? null : previous;
+            output.Release();
+            Destroy(output);
+            return image;
         }
 
         private void OnValidate()
@@ -169,5 +241,21 @@ namespace GTR.Rendering
             Destroy(_target);
             _target = null;
         }
+    }
+
+    /// <summary>
+    /// Colour grading and screen effects applied when the low-res image goes to the screen:
+    /// saturation, a tint (sepia, cool), lifted blacks (faded film), scanlines and a vignette.
+    /// </summary>
+    [System.Serializable]
+    public struct ScreenLook
+    {
+        public float Saturation;
+        public Color Tint;
+        public float Lift;
+        public float Scanlines;
+        public float Vignette;
+
+        public static ScreenLook Normal => new ScreenLook { Saturation = 1f, Tint = Color.white };
     }
 }
