@@ -295,7 +295,7 @@ namespace GTR.Vehicles
             }
         }
 
-        private static void Setup(MeshRenderer renderer, Material material)
+        private static void Setup(Renderer renderer, Material material)
         {
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
