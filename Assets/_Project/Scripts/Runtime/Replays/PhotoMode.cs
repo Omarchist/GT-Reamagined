@@ -13,15 +13,15 @@ using UnityEngine.UI;
 namespace GTR.Replays
 {
     /// <summary>
-    /// Photo mode: the game stops, and a free camera frames a shot. Orbit a car or fly anywhere
-    /// near it, zoom and tilt, pick the picture (resolution, colour depth, dithering, a film look,
+    /// Photo mode: the game stops, and a free camera frames a shot. Orbit a car, fly anywhere
+    /// near it or sit in the driver's seat and look around the cockpit, zoom and tilt, pick the picture (resolution, colour depth, dithering, a film look,
     /// scanlines, vignette, a cinema frame) and save it as a PNG under persistentDataPath/Photos,
     /// in the retro style as it's seen on screen, scaled up by whole pixels.
     /// Opened from the pause menu while driving and from a replay.
     /// </summary>
     public class PhotoMode : MonoBehaviour
     {
-        public enum CameraStyle { Orbit, Free }
+        public enum CameraStyle { Orbit, Free, Cockpit }
 
         /// <summary>A film look: saturation, tint and lifted blacks.</summary>
         public static readonly (string name, float saturation, Color tint, float lift)[] Filters =
@@ -69,6 +69,8 @@ namespace GTR.Replays
         private ScreenLook _savedLook;
         private ChaseCamera _chase;
         private bool _chaseWasEnabled;
+        private float _savedNear;
+        private CockpitView _cockpit;
 
         // Camera.
         private float _yaw, _pitch, _distance = 7f, _roll, _fov;
@@ -93,15 +95,20 @@ namespace GTR.Replays
         public static string Folder => Path.Combine(Application.persistentDataPath, "Photos");
 
         /// <summary>Opens photo mode on a car (the game stops until it's closed).</summary>
-        public static PhotoMode Open(Camera camera, IList<VehicleController> cars, int focus, Action onClose)
+        public static PhotoMode Open(Camera camera, IList<VehicleController> cars, int focus, Action onClose) =>
+            Open(camera, cars, focus, false, onClose);
+
+        /// <summary>Opens photo mode on a car; <paramref name="inCar"/> starts in the driver's seat (opened from an in-car view).</summary>
+        public static PhotoMode Open(Camera camera, IList<VehicleController> cars, int focus, bool inCar, Action onClose)
         {
             var photo = new GameObject("Photo Mode").AddComponent<PhotoMode>();
-            photo.Begin(camera, cars, focus, onClose);
+            photo.Begin(camera, cars, focus, inCar, onClose);
             return photo;
         }
 
-        private void Begin(Camera camera, IList<VehicleController> cars, int focus, Action onClose)
+        private void Begin(Camera camera, IList<VehicleController> cars, int focus, bool inCar, Action onClose)
         {
+            _cockpit = new CockpitView(this);
             _camera = camera;
             _retro = camera != null ? camera.GetComponent<RetroCamera>() : null;
             foreach (VehicleController car in cars) if (car != null) _cars.Add(car);
@@ -115,6 +122,7 @@ namespace GTR.Replays
             _savedPosition = cam.position;
             _savedRotation = cam.rotation;
             _savedFov = _camera.fieldOfView;
+            _savedNear = _camera.nearClipPlane;
             _fov = _savedFov;
             _chase = _camera.GetComponent<ChaseCamera>();
             _chaseWasEnabled = _chase != null && _chase.enabled;
@@ -127,6 +135,8 @@ namespace GTR.Replays
                 _savedLook = _retro.Look;
             }
 
+            if (inCar && CarCockpit.Of(FocusCar) != null) Current.style = CameraStyle.Cockpit;
+            else if (Current.style == CameraStyle.Cockpit && CarCockpit.Of(FocusCar) == null) Current.style = CameraStyle.Orbit;
             StartFromCamera();
             BuildUI();
             ApplyPicture();
@@ -149,6 +159,12 @@ namespace GTR.Replays
             {
                 _yaw = euler.y;
                 _pitch = Mathf.DeltaAngle(0f, euler.x);
+            }
+            if (Current.style == CameraStyle.Cockpit)
+            {
+                // Looking out of the windscreen, as the in-car view does.
+                _yaw = 0f;
+                _pitch = 0f;
             }
             _roll = 0f;
         }
@@ -199,7 +215,7 @@ namespace GTR.Replays
             Settings s = Current;
             _menu = new MenuList(list, _camera, 8, 11f)
                 .AddAction("Take photo", () => { SetSettingsOpen(false); TakePhoto(); })
-                .AddOption("Camera", () => s.style == CameraStyle.Orbit ? "Orbit car" : "Free", _ => ToggleStyle())
+                .AddOption("Camera", () => StyleName(s.style), d => ToggleStyle(d))
                 .AddOption("Car", () => FocusCar != null && FocusCar.Spec != null ? FocusCar.Spec.DisplayName : "-", d => SetFocus(_focus + d))
                 .ShownWhen(() => _cars.Count > 1)
                 .AddOption("Zoom", () => $"{Mathf.RoundToInt(_fov)}°", d => _fov = Mathf.Clamp(_fov - d * 5f, 10f, 90f))
@@ -218,6 +234,9 @@ namespace GTR.Replays
         }
 
         private static int Step(int value, int step, int count) => ((value + step) % count + count) % count;
+
+        private static string StyleName(CameraStyle style) =>
+            style == CameraStyle.Orbit ? "Orbit car" : style == CameraStyle.Free ? "Free" : "In car";
 
         /// <summary>Cinema bars for the picture's own shape (the camera's aspect, not the window's).</summary>
         private void FitBars()
@@ -255,10 +274,15 @@ namespace GTR.Replays
                 lines[0].text = "WASD / left stick  orbit     Q E / triggers  closer, further     Z X / bumpers  zoom     [ ]  tilt";
                 lines[1].text = "ENTER / A  take photo     TAB / Y  settings     C  free camera     H  hide help     ESC / B  leave";
             }
+            else if (Current.style == CameraStyle.Cockpit)
+            {
+                lines[0].text = "WASD, arrows, mouse drag / sticks  look around     Z X / bumpers  zoom     [ ]  tilt";
+                lines[1].text = "ENTER / A  take photo     TAB / Y  settings     C  orbit car     H  hide help     ESC / B  leave";
+            }
             else
             {
                 lines[0].text = "WASD / left stick  move     arrows, mouse drag / right stick  look     Q E / triggers  down, up     Z X  zoom";
-                lines[1].text = "ENTER / A  take photo     TAB / Y  settings     C  orbit car     SHIFT  faster     ESC / B  leave";
+                lines[1].text = "ENTER / A  take photo     TAB / Y  settings     C  in car     SHIFT  faster     ESC / B  leave";
             }
         }
 
@@ -316,11 +340,29 @@ namespace GTR.Replays
             MoveCamera();
         }
 
-        private void ToggleStyle()
+        /// <summary>Orbit, free, in car (skipped for a car without a cockpit), and round again.</summary>
+        private void ToggleStyle(int step = 1)
         {
-            Current.style = Current.style == CameraStyle.Orbit ? CameraStyle.Free : CameraStyle.Orbit;
+            int count = Enum.GetValues(typeof(CameraStyle)).Length;
+            CameraStyle next = (CameraStyle)Step((int)Current.style, step >= 0 ? 1 : -1, count);
+            if (next == CameraStyle.Cockpit && CarCockpit.Of(FocusCar) == null)
+                next = (CameraStyle)Step((int)next, step >= 0 ? 1 : -1, count);
+            Current.style = next;
             StartFromCamera();
             RefreshHelp();
+        }
+
+        /// <summary>Driver's-eye view of the car in focus, looking round by yaw and pitch (automated screenshots).</summary>
+        public void SetCockpit(float yaw, float pitch, float fov, float roll = 0f)
+        {
+            if (CarCockpit.Of(FocusCar) == null) return;
+            Current.style = CameraStyle.Cockpit;
+            _yaw = yaw;
+            _pitch = pitch;
+            _fov = fov;
+            _roll = roll;
+            RefreshHelp();
+            MoveCamera();
         }
 
         private void SetFocus(int index)
@@ -420,7 +462,14 @@ namespace GTR.Replays
             _fov = Mathf.Clamp(_fov * Mathf.Exp(zoom * dt * 0.9f), 10f, 90f);
             _roll = Mathf.Clamp(_roll + roll * dt * 30f, -45f, 45f);
 
-            if (Current.style == CameraStyle.Orbit)
+            if (Current.style == CameraStyle.Cockpit)
+            {
+                Vector2 turn = move + look;
+                _yaw = Mathf.Clamp(_yaw + turn.x * dt * 70f + drag.x, -160f, 160f);
+                _pitch = Mathf.Clamp(_pitch - turn.y * dt * 50f - drag.y, -50f, 60f);
+                _fov = Mathf.Clamp(_fov - scroll * 0.02f, 10f, 90f);
+            }
+            else if (Current.style == CameraStyle.Orbit)
             {
                 Vector2 orbit = move + look;
                 _yaw += orbit.x * dt * 90f + drag.x;
@@ -446,6 +495,20 @@ namespace GTR.Replays
             if (_camera == null) return;
             Vector3 position;
             Quaternion rotation;
+            if (Current.style == CameraStyle.Cockpit)
+            {
+                if (FocusCar != null && _cockpit.Enter(FocusCar))
+                {
+                    _cockpit.Reset();
+                    _cockpit.Apply(_camera, 0f, _yaw, _pitch, _fov);
+                    if (Mathf.Abs(_roll) > 0.01f) _camera.transform.rotation *= Quaternion.Euler(0f, 0f, _roll);
+                    return;
+                }
+                Current.style = CameraStyle.Orbit; // no cockpit in this car
+                StartFromCamera();
+                RefreshHelp();
+            }
+            LeaveCar();
             if (Current.style == CameraStyle.Orbit)
             {
                 Vector3 target = Target;
@@ -461,6 +524,14 @@ namespace GTR.Replays
             }
             _camera.transform.SetPositionAndRotation(position, rotation * Quaternion.Euler(0f, 0f, _roll));
             _camera.fieldOfView = _fov;
+        }
+
+        /// <summary>Out of the driver's seat: the near plane back to where it was outside the car.</summary>
+        private void LeaveCar()
+        {
+            if (_cockpit == null || !_cockpit.Active) return;
+            _cockpit.Leave();
+            if (_camera != null) _camera.nearClipPlane = _savedNear < 0.1f ? 0.3f : _savedNear;
         }
 
         private static readonly RaycastHit[] Hits = new RaycastHit[8];
@@ -557,10 +628,12 @@ namespace GTR.Replays
                 _retro.DitherStrength = _savedDither;
                 _retro.Look = _savedLook;
             }
+            LeaveCar();
             if (_camera != null)
             {
                 _camera.transform.SetPositionAndRotation(_savedPosition, _savedRotation);
                 _camera.fieldOfView = _savedFov;
+                _camera.nearClipPlane = _savedNear;
             }
             if (_chase != null) _chase.enabled = _chaseWasEnabled;
             Time.timeScale = _savedTimeScale;
@@ -574,6 +647,7 @@ namespace GTR.Replays
         {
             // Left without Close (scene change): at least don't leave the game stopped.
             if (!_closed) Time.timeScale = _savedTimeScale;
+            if (_cockpit != null) _cockpit.Leave();
         }
     }
 }

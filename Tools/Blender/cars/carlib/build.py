@@ -2,16 +2,21 @@
 import math
 import os
 
+import json
+
 import bpy  # noqa: F401  (must come before bmesh when run as a module)
 import bmesh
 import numpy as np
 from mathutils import Matrix
 
 from . import blend as B
+from . import interior as IN
 from . import parts, shape as SH
+from .interior_paint import InteriorPainter
 from .paint import Painter, dilate, rasterize
 
 PART_BODY, PART_WHEEL = 0, 1
+INTERIOR_TEX = 1024
 
 
 def _set_int_attr(obj, name, value):
@@ -32,14 +37,7 @@ def build_geometry(spec):
     md.append(parts.build_roof_rails(cs))
     md.append(parts.build_splitter(cs))
     body = B.mesh_object("Body", md)
-    # triangulate the bumper n-gons nicely
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    ngons = [f for f in bm.faces if len(f.verts) > 4]
-    if ngons:
-        bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
-    bm.to_mesh(body.data)
-    bm.free()
+    _triangulate_ngons(body)
     _set_int_attr(body, "part", PART_BODY)
 
     wheels = {}
@@ -48,11 +46,35 @@ def build_geometry(spec):
         w = B.mesh_object("WheelMesh_" + axle, wmd)
         _set_int_attr(w, "part", PART_WHEEL)
         wheels[axle] = w
-    return dict(shape=cs, body=body, wheels=wheels)
+
+    # Cockpit (needs the greenhouse rows from build_cabin).
+    ck = IN.Cockpit(spec, cs)
+    interior = B.mesh_object("Interior", ck.build_interior())
+    _triangulate_ngons(interior)
+    _set_int_attr(interior, "part", IN.PART_INTERIOR)
+    gauges = B.mesh_object("Gauges", ck.build_gauges())
+    _triangulate_ngons(gauges)
+    _set_int_attr(gauges, "part", IN.PART_GAUGES)
+    steering = B.mesh_object("SteeringWheel", ck.build_steering_wheel())
+    _triangulate_ngons(steering)
+    _set_int_attr(steering, "part", IN.PART_STEERING)
+    return dict(shape=cs, body=body, wheels=wheels, cockpit=ck, interior=interior, gauges=gauges,
+                steering=steering)
 
 
-def unwrap(objs, wheel_objs, wheel_scale=1.8, margin=0.004):
-    """Smart-projects all objects into one shared UV atlas."""
+def _triangulate_ngons(obj):
+    """Triangulates caps and bumper faces with more than four corners, nicely."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def unwrap(objs, scales, margin=0.004):
+    """Smart-projects all objects into one shared UV atlas. scales: {object: texel boost}."""
     view_layer = bpy.context.view_layer
     for o in view_layer.objects:
         o.select_set(False)
@@ -64,12 +86,12 @@ def unwrap(objs, wheel_objs, wheel_scale=1.8, margin=0.004):
     bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0.0, area_weight=0.0,
                              correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    # give the wheels more texels than their real size would
-    for o in wheel_objs:
+    # give some parts (wheels, dials) more texels than their real size would
+    for o, factor in scales.items():
         uv = o.data.uv_layers.active.data
         co = np.zeros(len(uv) * 2)
         uv.foreach_get("uv", co)
-        co *= wheel_scale
+        co *= factor
         uv.foreach_set("uv", co)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -79,9 +101,8 @@ def unwrap(objs, wheel_objs, wheel_scale=1.8, margin=0.004):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake_texture(spec, cs, objs, size):
+def bake_texture(spec, painter, objs, size):
     """Paints the shared atlas from every object's triangles."""
-    painter = Painter(spec, cs)
     all_t = []
     tri_uv, tri_p, tri_n, tri_k, tri_part, tri_ts = [], [], [], [], [], []
     for o in objs:
@@ -105,7 +126,7 @@ def bake_texture(spec, cs, objs, size):
         pn = np.zeros(len(me.polygons) * 3)
         me.polygons.foreach_get("normal", pn)
         pn = pn.reshape(-1, 3)
-        part = PART_WHEEL if (part_attr and part_attr.data[0].value == PART_WHEEL) else PART_BODY
+        part = part_attr.data[0].value if part_attr else PART_BODY
         P = co[verts].reshape(nt, 3, 3)
         UV = uv[loops].reshape(nt, 3, 2)
         tri_uv.append(UV)
@@ -163,7 +184,7 @@ def save_png(img, path, name):
     return im
 
 
-def make_material(name, image):
+def make_material(name, image, roughness=0.45, specular=0.35):
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -173,17 +194,28 @@ def make_material(name, image):
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = image
     tex.interpolation = "Closest"
-    bsdf.inputs["Roughness"].default_value = 0.45
+    bsdf.inputs["Roughness"].default_value = roughness
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.35
+        bsdf.inputs["Specular IOR Level"].default_value = specular
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    out.location = (300, 0)
+    # Back faces are see-through, like the game's (Retro Lit culls them): from inside the car
+    # the body vanishes and the windows are clear.
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(geo.outputs["Backfacing"], mix.inputs["Fac"])
+    nt.links.new(bsdf.outputs["BSDF"], mix.inputs[1])
+    nt.links.new(clear.outputs["BSDF"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    if hasattr(mat, "use_backface_culling"):
+        mat.use_backface_culling = True
+    out.location = (500, 0)
+    mix.location = (300, 0)
     tex.location = (-400, 0)
     return mat
 
 
-def assemble(spec, geo, mat):
+def assemble(spec, geo, mat, interior_mat=None):
     """Final hierarchy, facing -Y in Blender (= +Z in Unity), all transforms unrotated:
 
         Car_<id>         empty at the ground, midway between the axles
@@ -226,8 +258,35 @@ def assemble(spec, geo, mat):
         wheel.location = (-x, -y, z)    # rotated 180 degrees about Z
     for w in geo["wheels"].values():
         bpy.data.objects.remove(w, do_unlink=True)
+
+    # Interior: rotated like the body. The steering wheel's mesh is about its hub, and the
+    # object sits at the hub (Unity turns it about the column axis from the cockpit data).
+    interior = geo.get("interior")
+    if interior is not None:
+        for o in (interior, geo["steering"]):
+            o.data.transform(rot)
+            o.data.update()
+            o.parent = root
+            o.data.materials.clear()
+            o.data.materials.append(interior_mat or mat)
+        B.set_smooth_by_angle(interior, 30.0)
+        B.set_smooth_by_angle(geo["steering"], 50.0)
+        hx, hy, hz = geo["cockpit"].hub
+        geo["steering"].location = (-hx, -hy, hz)
     bpy.context.view_layer.update()
     return root
+
+
+def join_into(target, other):
+    """Merges one mesh object into another (keeps UVs and attributes)."""
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    target.select_set(True)
+    other.select_set(True)
+    view_layer.objects.active = target
+    bpy.ops.object.join()
+    return target
 
 
 def export_fbx(root, path):
@@ -264,25 +323,57 @@ def build_car(spec, out_dir, blend_dir=None, tex_size=None):
     B.clear_scene()
     size = tex_size or spec["tex_size"]
     geo = build_geometry(spec)
-    objs = [geo["body"]] + list(geo["wheels"].values())
-    unwrap(objs, list(geo["wheels"].values()))
-    img, glow = bake_texture(spec, geo["shape"], objs, size)
     car_id = spec["id"]
+
+    # Body and wheels share the paint atlas.
+    objs = [geo["body"]] + list(geo["wheels"].values())
+    unwrap(objs, {w: 1.8 for w in geo["wheels"].values()})
+    img, glow = bake_texture(spec, Painter(spec, geo["shape"]), objs, size)
     tex_path = os.path.join(out_dir, car_id + "_Paint.png")
     image = save_png(img, tex_path, car_id + "_Paint")
     # Lamp mask for Unity (R = headlamps, G = tail lamps), a quarter of the paint's size.
     glow_path = os.path.join(out_dir, car_id + "_Glow.png")
     save_png(np.clip(shrink_max(glow, 4), 0.0, 1.0), glow_path, car_id + "_Glow")
     mat = make_material(car_id + "_Paint", image)
-    root = assemble(spec, geo, mat)
+
+    # The cockpit has its own atlas; the dials get far more texels than their size.
+    ck = geo["cockpit"]
+    iobjs = [geo["interior"], geo["gauges"], geo["steering"]]
+    unwrap(iobjs, {geo["gauges"]: 6.0, geo["steering"]: 1.4}, margin=0.003)
+    iimg, iglow = bake_texture(spec, InteriorPainter(spec, ck), iobjs, INTERIOR_TEX)
+    itex_path = os.path.join(out_dir, car_id + "_Interior.png")
+    iimage = save_png(iimg, itex_path, car_id + "_Interior")
+    iglow_path = os.path.join(out_dir, car_id + "_Interior_Glow.png")
+    save_png(np.clip(shrink_max(iglow, 4), 0.0, 1.0), iglow_path, car_id + "_Interior_Glow")
+    imat = make_material(car_id + "_Interior", iimage, roughness=0.85, specular=0.1)
+    join_into(geo["interior"], geo["gauges"])
+    geo.pop("gauges")
+
+    root = assemble(spec, geo, mat, imat)
     fbx_path = os.path.join(out_dir, car_id + ".fbx")
     export_fbx(root, fbx_path)
-    info = dict(id=car_id, fbx=fbx_path, texture=tex_path, glow=glow_path, tris=stats(root))
+
+    # Cockpit data for Unity (eye, steering axis, gauges), next to the model.
+    meta = ck.metadata()
+    meta_path = os.path.join(out_dir, car_id + "_Cockpit.json")
+    with open(meta_path, "w") as f:
+        json.dump(meta, f, indent=1)
+        f.write("\n")
+
+    info = dict(id=car_id, fbx=fbx_path, texture=tex_path, glow=glow_path, interior=itex_path,
+                cockpit=meta_path, tris=stats(root), interior_tris=_tris(geo["interior"]) + _tris(geo["steering"]),
+                warnings=ck.warnings, cockpit_obj=ck)
     if blend_dir:
         os.makedirs(blend_dir, exist_ok=True)
         blend_path = os.path.join(blend_dir, car_id + ".blend")
         image.filepath = tex_path
+        iimage.filepath = itex_path
         bpy.context.preferences.filepaths.save_version = 0  # no .blend1 backups next to the files
         bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True, relative_remap=True)
         info["blend"] = blend_path
     return info
+
+
+def _tris(obj):
+    obj.data.calc_loop_triangles()
+    return len(obj.data.loop_triangles)

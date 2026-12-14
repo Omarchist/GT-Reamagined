@@ -38,4 +38,8 @@
   `ReplayCamera` places the TV cameras, `PhotoMode` frames and saves shots through `RetroCamera.Look`. Race timing
   reads `GameClock.Now` (stops during a live replay), not `Time.time`. Check changes with `ReplayTests`
   (see `docs/REPLAYS.md`).
+- Car interiors (`GTR.Vehicles.CarCockpit`): the Blender generator models each cockpit (`carlib/interior.py`) and writes
+  `<id>_Cockpit.json`; `CarModelPostprocessor` adds `CarCockpit`, which hides the interior until a camera calls
+  `SetViewed`, and drives the dial needles and steering wheel. `CockpitView` is the in-car camera used by
+  `ChaseCamera`, `ReplayCamera` and `PhotoMode`. Check changes with `CockpitTests` (see `docs/INTERIORS.md`).
 - Phases are in `docs/ROADMAP.md`.

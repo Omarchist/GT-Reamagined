@@ -40,6 +40,12 @@ KAZE = car(
     exhaust=dict(n=2, side="both", r=0.042, x=0.56),
     rim_style="5spoke", rim_color=(0.80, 0.81, 0.83),
     paint=(0.66, 0.04, 0.04), plate_text="TK 594",
+    interior=dict(
+        rhd=True, layout="twin", tach_left=False, speedo_max=300, tach_max=8, redline=6800,
+        small_gauges=("boost", "temp"), needle=(0.98, 0.30, 0.10),
+        seat=(0.07, 0.07, 0.08), seat_insert=(0.12, 0.12, 0.13), seat_pattern="stripes",
+        seat_accent=(0.62, 0.08, 0.06), rear_seats=True, wheel_r=0.18,
+    ),
 )
 
 # ------------------------------------------------------------------ Tetsuda Kaze RC
@@ -47,7 +53,7 @@ KAZE = car(
 KAZE_RC = car(
     **{k: v for k, v in KAZE.items() if k not in (
         "id", "model", "klass", "notes", "width", "track", "wing", "paint", "plate_text",
-        "rim_style", "rim_color", "lip_z", "sill_z", "exhaust", "tyre_w")},
+        "rim_style", "rim_color", "lip_z", "sill_z", "exhaust", "tyre_w", "interior")},
     id="tetsuda_kaze_rc", model="Kaze RC", klass="GT race car",
     notes="Factory GT racer: flared arches, splitter, high wing, race livery.",
     width=1.95, track=(1.62, 1.64), flare_f=0.06, flare_r=0.08, tyre_w=(0.28, 0.31),
@@ -60,6 +66,15 @@ KAZE_RC = car(
     paint=(0.93, 0.93, 0.91), paint2=(0.06, 0.16, 0.52), stripes="race",
     stripe_color=(0.80, 0.07, 0.08), race_number=23, sun_strip="TETSUDA",
     livery_text="KAZE", plate_text="",
+    interior=dict(
+        rhd=True, layout="race", speedo_max=320, speedo_step=40, tach_max=10, redline=8200,
+        small_gauges=("oil", "temp"), needle=(1.0, 0.88, 0.15), dial_accent=(0.95, 0.20, 0.10),
+        dash=(0.07, 0.07, 0.075), dash2=(0.06, 0.06, 0.065), seat=(0.06, 0.06, 0.07),
+        seat_insert=(0.09, 0.09, 0.10), seat_pattern="race", seat_accent=(0.80, 0.08, 0.06),
+        seat_type="bucket", passenger_seat=False, rear_seats=False, stripped=True, radio=False,
+        cage=(0.06, 0.16, 0.52), extinguisher=True, shift_light=True,
+        wheel_r=0.165, wheel_rim=(0.10, 0.10, 0.11), wheel_mark=(0.98, 0.85, 0.10), steer_ratio=11.0,
+    ),
 )
 
 # ------------------------------------------------------------------ Hoshiro Raiden RS
@@ -91,6 +106,12 @@ car(
     exhaust=dict(n=1, side="right", r=0.05, x=0.42),
     rim_style="6spoke", rim_color=(0.80, 0.66, 0.30),
     paint=(0.07, 0.18, 0.52), plate_text="HR 296",
+    interior=dict(
+        rhd=True, layout="twin", speedo_max=280, tach_max=9, redline=7600,
+        small_gauges=("boost", "temp"), needle=(0.98, 0.18, 0.10),
+        seat=(0.07, 0.07, 0.09), seat_insert=(0.10, 0.15, 0.36), seat_pattern="check",
+        rear_seats=True, steer_ratio=14.0,
+    ),
 )
 
 # ------------------------------------------------------------------ Peyrac Vif 1.9
@@ -122,6 +143,12 @@ car(
     bumper_color=(0.18, 0.18, 0.20),
     rim_style="dish", rim_color=(0.86, 0.87, 0.88), lug_count=4,
     paint=(0.92, 0.92, 0.89), plate_text="389 PV 75",
+    interior=dict(
+        rhd=False, layout="twin", speedo_max=240, tach_max=8, redline=6900,
+        small_gauges=("temp", "fuel"), dial_face=(0.90, 0.90, 0.86), dial_mark=(0.06, 0.06, 0.07),
+        needle=(0.90, 0.14, 0.08), seat=(0.15, 0.15, 0.17), seat_insert=(0.30, 0.30, 0.32),
+        seat_pattern="stripes", seat_accent=(0.80, 0.10, 0.08), rear_seats=True, wheel_r=0.18,
+    ),
 )
 
 # ------------------------------------------------------------------ Ostwerk Falke 3.0 SR
@@ -151,6 +178,12 @@ car(
     exhaust=dict(n=2, side="right", r=0.035, x=0.45),
     rim_style="multispoke", rim_color=(0.78, 0.79, 0.81),
     paint=(0.58, 0.60, 0.62), plate_text="OS 3019",
+    interior=dict(
+        rhd=False, layout="quad", speedo_max=280, tach_max=8, redline=7300,
+        small_gauges=("temp", "oil", "fuel", "volt"), needle=(0.98, 0.45, 0.10),
+        seat=(0.18, 0.18, 0.19), seat_insert=(0.24, 0.24, 0.25), seat_pattern="pleats",
+        wood=(0.34, 0.17, 0.07), wheel_spokes=4, rear_seats=True, headliner=(0.62, 0.61, 0.58),
+    ),
 )
 
 # ------------------------------------------------------------------ Granville Rampart V8
@@ -182,6 +215,13 @@ car(
     stripes="twin", stripe_color=(0.94, 0.94, 0.92),
     rim_style="5spoke", rim_color=(0.36, 0.37, 0.39),
     paint=(0.05, 0.09, 0.30), plate_text="RMP 893",
+    interior=dict(
+        rhd=False, layout="quad", speedo_max=280, tach_max=7, redline=5800,
+        small_gauges=("oil", "temp", "volt", "fuel"), needle=(0.95, 0.20, 0.10),
+        dash=(0.10, 0.11, 0.14), dash2=(0.09, 0.10, 0.13), trim=(0.13, 0.14, 0.18),
+        seat=(0.12, 0.13, 0.17), seat_insert=(0.16, 0.17, 0.23), seat_pattern="pleats",
+        seat_type="comfort", wheel_spokes=4, wheel_r=0.19, steer_ratio=16.0, rear_seats=True,
+    ),
 )
 
 # ------------------------------------------------------------------ Velloro Aurea V12
@@ -216,6 +256,13 @@ car(
     exhaust=dict(n=4, side="both", r=0.038, x=0.30),
     rim_style="5spoke", rim_color=(0.82, 0.83, 0.85),
     paint=(0.95, 0.70, 0.04), plate_text="VA 1295",
+    interior=dict(
+        rhd=False, layout="race", speedo_max=360, speedo_step=40, tach_max=10, redline=7800,
+        small_gauges=("oil", "temp"), needle=(0.98, 0.42, 0.10),
+        dash=(0.07, 0.07, 0.07), dash2=(0.08, 0.08, 0.08), trim=(0.50, 0.36, 0.22),
+        seat=(0.55, 0.39, 0.23), seat_insert=(0.62, 0.45, 0.28), seat_pattern="pleats",
+        rear_seats=False, wheel_r=0.175, seat_h=0.18, headroom=0.10, headliner=(0.12, 0.12, 0.12),
+    ),
 )
 
 # ------------------------------------------------------------------ Ashcombe Kestrel
@@ -246,6 +293,13 @@ car(
     exhaust=dict(n=2, side="right", r=0.03, x=0.42),
     rim_style="multispoke", rim_color=(0.80, 0.81, 0.83), lug_count=4,
     paint=(0.05, 0.22, 0.12), plate_text="K21 ASH",
+    interior=dict(
+        rhd=True, layout="twin", speedo_max=240, tach_max=8, redline=7200,
+        small_gauges=("temp", "fuel"), dial_face=(0.90, 0.86, 0.72), dial_mark=(0.06, 0.06, 0.06),
+        needle=(0.08, 0.08, 0.08), seat=(0.50, 0.34, 0.20), seat_insert=(0.58, 0.41, 0.25),
+        seat_pattern="pleats", wood=(0.36, 0.18, 0.07), wheel_rim=(0.38, 0.20, 0.08),
+        wheel_spoke=(0.66, 0.66, 0.68), rear_seats=False, headliner=(0.08, 0.08, 0.09), wheel_r=0.18,
+    ),
 )
 
 # ------------------------------------------------------------------ Arklund Fjell Turbo
@@ -276,6 +330,13 @@ car(
     exhaust=dict(n=1, side="right", r=0.035, x=0.45),
     rim_style="dish", rim_color=(0.78, 0.79, 0.80),
     paint=(0.36, 0.05, 0.06), plate_text="ARK 293",
+    interior=dict(
+        rhd=False, layout="quad", speedo_max=260, tach_max=7, redline=6300,
+        small_gauges=("boost", "temp", "fuel", "oil"), needle=(0.98, 0.32, 0.10),
+        seat=(0.22, 0.22, 0.23), seat_insert=(0.30, 0.30, 0.31), seat_pattern="stripes",
+        seat_accent=(0.40, 0.40, 0.42), seat_type="comfort", wheel_spokes=4, wheel_r=0.19,
+        steer_ratio=16.0, rear_seats=True,
+    ),
 )
 
 # ------------------------------------------------------------------ Hoshiro Pico 1.3
@@ -306,6 +367,13 @@ car(
     exhaust=dict(n=1, side="right", r=0.028, x=0.38),
     rim_style="steel", rim_color=(0.60, 0.61, 0.63), lug_count=4,
     paint=(0.45, 0.66, 0.82), plate_text="HP 1300",
+    interior=dict(
+        rhd=True, layout="centre", speedo_max=200, tach_max=8, redline=6800,
+        small_gauges=("fuel",), needle=(0.98, 0.45, 0.10),
+        dash=(0.22, 0.22, 0.23), dash2=(0.19, 0.19, 0.20), trim=(0.28, 0.28, 0.29), console=(0.20, 0.20, 0.21),
+        seat=(0.14, 0.15, 0.20), seat_insert=(0.18, 0.20, 0.28), seat_pattern="confetti",
+        seat_type="comfort", wheel_spokes=2, wheel_r=0.185, steer_ratio=18.0, rear_seats=True,
+    ),
 )
 
 

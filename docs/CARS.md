@@ -23,8 +23,9 @@ console racer with a bit more detail.
 | Arklund Fjell Turbo | 1993 | Estate | FR | Dark red wagon with roof rails |
 | Hoshiro Pico 1.3 | 1990 | City car | FF | Pale blue three-door, steel wheels, black bumpers |
 
-Each car is about 2,800 to 3,150 triangles including its four 16-sided wheels, with one
-1024×1024 paint texture.
+Each car is about 3,800 to 4,300 triangles including its four 16-sided wheels and its cockpit
+(about 1,100 to 1,300 of those), with one 1024×1024 paint texture and one 1024×1024 interior
+texture. The cockpits are described in [INTERIORS.md](INTERIORS.md).
 
 ## Files
 
@@ -35,9 +36,14 @@ Tools/Blender/cars/carlib/spec.py       every tunable parameter, with defaults
 Tools/Blender/cars/carlib/shape.py      body and greenhouse loft
 Tools/Blender/cars/carlib/parts.py      wheels, mirrors, wings, exhausts, scoops, rails
 Tools/Blender/cars/carlib/paint.py      paints the texture (lights, grilles, panel lines, liveries)
+Tools/Blender/cars/carlib/interior.py   the cockpit: dash, dials, seats, doors, steering wheel, cage
+Tools/Blender/cars/carlib/interior_paint.py  paints the interior texture (fabrics, dials, wood, labels)
 Assets/_Project/Art/Cars/<id>/<id>.fbx         model used by Unity
 Assets/_Project/Art/Cars/<id>/<id>_Paint.png   its texture
 Assets/_Project/Art/Cars/<id>/<id>_Glow.png    lamp mask, 256×256: red = headlamps, green = tail lamps (docs/WEATHER.md)
+Assets/_Project/Art/Cars/<id>/<id>_Interior.png       cockpit texture
+Assets/_Project/Art/Cars/<id>/<id>_Interior_Glow.png  cockpit lamp mask: red = dash lights
+Assets/_Project/Art/Cars/<id>/<id>_Cockpit.json       eye point, field of view, dials and steering (docs/INTERIORS.md)
 Art/Blender/Cars/<id>.blend                    the same car as a Blender scene
 ```
 
@@ -61,7 +67,8 @@ python Tools/Blender/cars/build_cars.py [options]
 | Option | Does |
 | --- | --- |
 | `--cars id1,id2` | only these cars (default: all) |
-| `--previews` | also render studio previews to `Screenshots/Blender/Cars` (not committed) |
+| `--previews` | also render studio previews to `Screenshots/Blender/Cars` (not committed), cockpit renders included |
+| `--cockpit-previews` | only the cockpit renders (driver's view, dash, cutaway) |
 | `--list` | list the roster |
 
 A full rebuild takes about two minutes. The FBX, texture and `.blend` are overwritten in place,
@@ -94,6 +101,8 @@ Each model is a single hierarchy:
 ```
 <id>                 root, identity transform (the car's origin is on the ground under its centre)
   Body               body, glass, lights, mirrors, wing, exhausts: one mesh, one material
+  Interior           cockpit: dash, dials, seats, doors, pedals, cage (second material, hidden until viewed)
+  SteeringWheel      origin at the hub, turned by CarCockpit
   Wheel_FL           front left wheel, origin at the wheel centre
   Wheel_FR
   Wheel_RL
@@ -101,7 +110,7 @@ Each model is a single hierarchy:
 ```
 
 - The car faces **+Z**, with +X to its right and +Y up, in metres.
-- All five children have identity rotation and scale. Right-hand wheels are already turned to
+- All children have identity rotation and scale. Right-hand wheels are already turned to
   face outwards, so every wheel spins about its local X axis and steers about local Y.
 - `GTR.Vehicles.CarVisual` finds the wheels by name and turns them:
   `UpdateWheels(distanceTravelled, steerAngleDegrees)`. Its `WheelRadius` and `Wheelbase`

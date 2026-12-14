@@ -11,6 +11,6 @@ Every phase ends with something playable.
 | 5. Career | Long-term progression | XP and levels, region and track unlocks, gift cars, credits, garage, dealership, events and championships, saving (see [CAREER.md](CAREER.md)) |
 | 6. Race Weekend | Full event simulation | Practice, qualifying that sets the grid, race, adjustable session lengths (see [WEEKEND.md](WEEKEND.md)) |
 | 7. Replays and photo mode | Relive and share a race | Race replays with TV trackside and onboard cameras, saved replays, photo mode with retro picture settings (see [REPLAYS.md](REPLAYS.md)) |
-| 8. Car interiors | Cockpit view | Modelled interiors and an in-car camera |
+| 8. Car interiors | Cockpit view | Modelled cockpits for every car, working dials, a turning steering wheel, an in-car camera that also works in replays and photo mode (see [INTERIORS.md](INTERIORS.md)) |
 | 9. Content and polish | A complete game | More cars and tracks, audio, music, retro menus |
 | 10. Logitech G923 | Wheel support | Wheel and pedal mapping, calibration, force feedback |

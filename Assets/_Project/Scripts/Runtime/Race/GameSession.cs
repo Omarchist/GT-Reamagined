@@ -58,6 +58,7 @@ namespace GTR.Race
         private const string ChangingWeatherKey = "GTR.Conditions.ChangingWeather";
         private const string PracticeKey = "GTR.Weekend.Practice";
         private const string QualifyingKey = "GTR.Weekend.Qualifying";
+        private const string CameraKey = "GTR.Camera.View";
 
         /// <summary>How much faster than real time the clock can run during a drive (0 = it doesn't).</summary>
         public static readonly int[] ClockSpeeds = { 0, 10, 30, 60, 120 };
@@ -66,6 +67,13 @@ namespace GTR.Race
         public const int MaxLaps = 20;
 
         private static DrivingAssists _assists;
+
+        /// <summary>The driving camera the player last picked (a <see cref="GTR.Cameras.ChaseCamera.Mode"/>), kept between drives.</summary>
+        public static int CameraView
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(CameraKey, 0), 0, 3);
+            set { PlayerPrefs.SetInt(CameraKey, Mathf.Clamp(value, 0, 3)); PlayerPrefs.Save(); }
+        }
 
         /// <summary>The mode picked in Sandbox. Track scenes played straight from the editor run Free Run.</summary>
         public static RaceMode Mode { get; set; } = RaceMode.FreeRun;

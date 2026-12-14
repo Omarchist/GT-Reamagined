@@ -559,7 +559,19 @@ namespace GTR.Race
                 _input = _car.gameObject.AddComponent<PlayerDriverInput>();
                 _car.SetInput(_input);
             }
-            if (chaseCamera != null) chaseCamera.Target = _car.transform;
+            if (chaseCamera != null)
+            {
+                chaseCamera.Target = _car.transform;
+                chaseCamera.SetMode((ChaseCamera.Mode)GameSession.CameraView);
+            }
+        }
+
+        /// <summary>Next driving camera (chase, bumper, hood, in car), remembered for the next drive.</summary>
+        private void CycleCamera()
+        {
+            if (chaseCamera == null) return;
+            chaseCamera.Cycle();
+            GameSession.CameraView = (int)chaseCamera.CurrentMode;
         }
 
         private void Update()
@@ -571,21 +583,21 @@ namespace GTR.Race
             if (_rewards != null)
             {
                 _rewards.Tick();
-                if (_input != null && _input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
+                if (_input != null && _input.CameraCyclePressed) CycleCamera();
                 return;
             }
 
             if (_sessionResults != null)
             {
                 _sessionResults.Tick();
-                if (_input != null && _input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
+                if (_input != null && _input.CameraCyclePressed) CycleCamera();
                 return;
             }
 
             if (_results != null)
             {
                 _results.Tick();
-                if (_input != null && _input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
+                if (_input != null && _input.CameraCyclePressed) CycleCamera();
                 return;
             }
 
@@ -602,7 +614,7 @@ namespace GTR.Race
                 ? _session.State == SessionDirector.Phase.Running || _session.State == SessionDirector.Phase.Flag
                 : _director == null || _director.State == RaceDirector.Phase.Racing;
             if (_input.ResetPressed && racing) ResetToTrack();
-            if (_input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
+            if (_input.CameraCyclePressed) CycleCamera();
         }
 
         /// <summary>Puts the car back on the racing line nearest to where it is.</summary>
@@ -732,7 +744,7 @@ namespace GTR.Race
 
             var cars = new List<VehicleController> { _car };
             foreach (VehicleController other in _field) if (other != null && other != _car) cars.Add(other);
-            _photo = PhotoMode.Open(_camera, cars, 0, () =>
+            _photo = PhotoMode.Open(_camera, cars, 0, chaseCamera != null && chaseCamera.CurrentMode == ChaseCamera.Mode.Cockpit, () =>
             {
                 _photo = null;
                 _inputBlockedFrame = Time.frameCount;
