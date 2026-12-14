@@ -228,11 +228,15 @@ namespace GTR.Race
         // ------------------------------------------------------------ field
 
         /// <summary>Picks the AI cars for a race.</summary>
-        public static List<CarSpec> PickField(CarCatalog catalog, CarSpec player, FieldChoice choice, int count, TrackInfo track, System.Random random)
+        public static List<CarSpec> PickField(CarCatalog catalog, CarSpec player, FieldChoice choice, int count, TrackInfo track, System.Random random) =>
+            PickField(catalog.Cars, player, choice, count, track, random);
+
+        /// <summary>Picks the AI cars for a race from a pool of cars (a career event's eligible cars).</summary>
+        public static List<CarSpec> PickField(IEnumerable<CarSpec> pool, CarSpec player, FieldChoice choice, int count, TrackInfo track, System.Random random)
         {
             var field = new List<CarSpec>(count);
             var others = new List<CarSpec>();
-            foreach (CarSpec spec in catalog.Cars)
+            foreach (CarSpec spec in pool)
                 if (spec != null && spec != player) others.Add(spec);
             if (choice == FieldChoice.OneMake || others.Count == 0)
             {
@@ -246,8 +250,8 @@ namespace GTR.Race
                 RacingLine line = RacingLine.For(track);
                 float target = EstimateLap(line, player);
                 others.Sort((a, b) => Mathf.Abs(EstimateLap(line, a) - target).CompareTo(Mathf.Abs(EstimateLap(line, b) - target)));
-                int pool = Mathf.Min(others.Count, Mathf.Max(3, count));
-                for (int i = 0; i < count; i++) field.Add(others[i % pool]);
+                int nearest = Mathf.Min(others.Count, Mathf.Max(3, count));
+                for (int i = 0; i < count; i++) field.Add(others[i % nearest]);
             }
             else
             {

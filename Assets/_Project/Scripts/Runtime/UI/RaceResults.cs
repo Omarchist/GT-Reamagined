@@ -21,6 +21,16 @@ namespace GTR.UI
 
         public void Build(Camera camera, RaceDirector race, string trackName, Action restart, Action exit)
         {
+            Build(camera, race, trackName, new List<(string, Action, Func<bool>)>
+            {
+                ("Race again", restart, null),
+                ("Exit to menu", exit, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
+            });
+        }
+
+        /// <summary>The board with its own menu rows under it (a career race just has "Continue").</summary>
+        public void Build(Camera camera, RaceDirector race, string trackName, IList<(string label, Action action, Func<bool> enabled)> actions)
+        {
             _race = race;
             Canvas canvas = RetroUI.CreateCanvas(camera, "Results", 40);
             canvas.transform.SetParent(transform, false);
@@ -28,7 +38,8 @@ namespace GTR.UI
             RetroUI.Panel(RetroUI.Rect(root, "Dim", Vector2.zero, Vector2.one), new Color(0f, 0f, 0f, 0.35f));
 
             int count = race.Entrants.Count;
-            float height = 44f + count * RowHeight + 36f;
+            float menuHeight = 8f + 14f * actions.Count;
+            float height = 44f + count * RowHeight + menuHeight;
             RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(330f, height));
             RetroUI.Panel(panel, new Color(0.04f, 0.06f, 0.12f, 0.92f));
 
@@ -50,10 +61,9 @@ namespace GTR.UI
                 _rows.Add(cells);
             }
 
-            RectTransform list = RetroUI.Rect(panel, "Menu", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 4f), new Vector2(-12f, 32f));
-            _menu = new MenuList(list, camera, 10, 14f)
-                .AddAction("Race again", restart)
-                .AddAction("Exit to menu", exit, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene));
+            RectTransform list = RetroUI.Rect(panel, "Menu", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 4f), new Vector2(-12f, menuHeight - 4f));
+            _menu = new MenuList(list, camera, 10, 14f);
+            foreach (var (label, action, enabled) in actions) _menu.AddAction(label, action, enabled);
             _menu.Refresh();
             Fill();
         }

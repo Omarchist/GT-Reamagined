@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using GTR.AI;
+using GTR.Career;
 using GTR.Race;
 using GTR.UI;
 using GTR.Weather;
@@ -16,15 +17,17 @@ namespace GTR.EditorTools
     /// Takes screenshots of the running game: the main menu pages, every car in car select,
     /// a car on the grid with the race HUD, a one-lap quick race against seven AI cars
     /// (the player's car on autopilot) through to the results, and short races at dawn, dusk
-    /// and night, in rain and overcast. Enters Play mode, renders the game camera
+    /// and night, in rain and overcast, and the career pages with a career race through to its
+    /// rewards (on a throwaway career save). Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
-    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path]
+    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
     /// </summary>
     public static class PlayCapture
     {
         private const string DirKey = "GTR.PlayCapture.Dir";
         private const string QuitKey = "GTR.PlayCapture.Quit";
+        private const string OnlyKey = "GTR.PlayCapture.Only";
         private const int Height = 270;
         private const int Upscale = 4;
 
@@ -39,15 +42,29 @@ namespace GTR.EditorTools
         public static void RunMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            SessionState.SetString(OnlyKey, string.Empty);
+            Start(DefaultDirectory(), false);
+        }
+
+        [MenuItem("GTR/Capture Career Screenshots", priority = 22)]
+        public static void RunCareerMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            SessionState.SetString(OnlyKey, "career");
             Start(DefaultDirectory(), false);
         }
 
         public static void Run()
         {
             string dir = DefaultDirectory();
+            string only = string.Empty;
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
+            {
                 if (args[i] == "-gtrShotDir") dir = args[i + 1];
+                if (args[i] == "-gtrOnly") only = args[i + 1];
+            }
+            SessionState.SetString(OnlyKey, only);
             Start(dir, true);
         }
 
@@ -82,6 +99,17 @@ namespace GTR.EditorTools
         private static void Plan()
         {
             Steps.Clear();
+            string only = SessionState.GetString(OnlyKey, string.Empty);
+            SessionState.EraseString(OnlyKey);
+            if (only == "career")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                Career();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
+
             // Day and dry until the conditions shots at the end; the player's settings come back after.
             Steps.Enqueue((0.1f, () =>
             {
@@ -186,6 +214,9 @@ namespace GTR.EditorTools
             ConditionsRace("16_day_heavy_rain", TimeOfDay.Day, WeatherKind.HeavyRain);
             ConditionsRace("17_night_light_rain", TimeOfDay.Night, WeatherKind.LightRain);
             ConditionsRace("18_dawn_overcast", TimeOfDay.Dawn, WeatherKind.Overcast);
+            Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => { }));
+            Career();
             Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
         }
@@ -218,6 +249,96 @@ namespace GTR.EditorTools
                 if (chase != null) chase.Cycle();
             }));
             Steps.Enqueue((0.6f, () => Capture(name + "_b")));
+        }
+
+        /// <summary>
+        /// Career pages on a throwaway save (the player's own career is never touched): the first-car
+        /// choice, then a level 6 career with a championship under way, and a Sunday Cup on autopilot
+        /// that tips it over to level 7, through the results to the rewards screen.
+        /// </summary>
+        private static void Career()
+        {
+            string save = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "capture_career.json"));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerStore.PathOverride = save;
+                CareerStore.Delete();
+                Page("career-starter");
+            }));
+            Steps.Enqueue((0.6f, () => Capture("20_career_starter")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerProfile p = CareerStore.StartNew("peyrac_vif_19");
+                p.AddXp(CareerProgress.XpForLevel(6) + 400);
+                SeedResults(p);
+                p.credits = 86500;
+                CareerStore.Save();
+                Page("career");
+            }));
+            Steps.Enqueue((0.6f, () => Capture("21_career_home")));
+            Steps.Enqueue((0.1f, () => Page("career-events")));
+            Steps.Enqueue((0.4f, () => Capture("22_career_events")));
+            Steps.Enqueue((0.1f, () => Page("career-entry")));
+            Steps.Enqueue((0.6f, () => Capture("23_career_event_entry")));
+            Steps.Enqueue((0.1f, () => Page("career-champs")));
+            Steps.Enqueue((0.4f, () => Capture("24_career_championships")));
+            Steps.Enqueue((0.1f, () => Page("career-champ-entry")));
+            Steps.Enqueue((0.6f, () => Capture("25_career_championship_entry")));
+            Steps.Enqueue((0.1f, () => Page("career-garage")));
+            Steps.Enqueue((0.6f, () => Capture("26_career_garage")));
+            Steps.Enqueue((0.1f, () => Page("career-dealer")));
+            Steps.Enqueue((0.6f, () => Capture("27_career_dealership")));
+
+            // A career race: just short of level 7, so the win levels up.
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerProfile p = CareerStore.Current;
+                p.xp = CareerProgress.XpForLevel(7) - 300;
+                p.currentCarId = "peyrac_vif_19";
+                CareerStore.Save();
+                CareerRun.StartEvent(CareerCalendar.FindEvent("sunday_cup"), "peyrac_vif_19");
+            }));
+            Steps.Enqueue((1.2f, () =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                if (session != null) session.Autopilot(AISkill.For(AIDifficulty.Expert));
+            }));
+            Steps.Enqueue((9.0f, () => Capture("28_career_race")));
+            Steps.Enqueue((0.1f, () => WaitUntil(() =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                return session == null || session.Results != null;
+            }, 240f)));
+            Steps.Enqueue((1.0f, () => Capture("29_career_results")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                RaceSession session = UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+                if (session != null) session.ShowRewards();
+            }));
+            Steps.Enqueue((2.2f, () => Capture("30_career_rewards")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerRun.Clear();
+                CareerStore.Delete();
+                CareerStore.PathOverride = null;
+            }));
+        }
+
+        /// <summary>Some history for the career screenshots: results, a few cars, a championship two rounds in.</summary>
+        private static void SeedResults(CareerProfile p)
+        {
+            string car = "peyrac_vif_19";
+            var order = new List<(string name, string carId, bool player)>();
+            for (int i = 0; i < 8; i++) order.Add(i == 1 ? ("YOU", car, true) : (RaceDirector.DriverName(i), "hoshiro_pico_13", false));
+            CareerRun.Apply(p, CareerCalendar.FindEvent("sunday_cup"), car, 1, order.GetRange(0, 6), true);
+            CareerRun.Apply(p, CareerCalendar.FindEvent("front_drive_trophy"), car, 2, order.GetRange(0, 6), true);
+            CareerRun.Apply(p, CareerCalendar.FindEvent("autumn_trophy"), car, 3, order, false);
+            CareerChampionship clubman = CareerCalendar.FindChampionship("clubman");
+            CareerRun.Apply(p, clubman.Rounds[0], car, 2, order, true);
+            var second = new List<(string name, string carId, bool player)>(order);
+            (second[0], second[1]) = (second[1], second[0]);
+            CareerRun.Apply(p, clubman.Rounds[1], car, 1, second, true);
+            p.AddCar("ashcombe_kestrel", "Bought");
         }
 
         /// <summary>The shortest built layout (Copperleaf Hills East), or the test oval.</summary>

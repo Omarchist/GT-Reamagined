@@ -12,7 +12,9 @@ namespace GTR.Race
         /// <summary>A race against AI cars from a standing start.</summary>
         QuickRace,
         /// <summary>Drive alone against the ghost of your best lap.</summary>
-        TimeTrial
+        TimeTrial,
+        /// <summary>A career event or championship round (see GTR.Career.CareerRun).</summary>
+        Career
     }
 
     /// <summary>Which cars the AI drives in a quick race.</summary>
