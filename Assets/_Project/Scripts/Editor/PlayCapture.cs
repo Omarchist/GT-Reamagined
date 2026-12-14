@@ -447,7 +447,7 @@ namespace GTR.EditorTools
                 if (photo == null) return;
                 photo.ShowSettings(false);
                 photo.Apply(new PhotoMode.Settings { filter = 4, cinema = true, vignette = 1, help = false });
-                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 200f, 9f, 6.5f, 32f);
+                photo.SetOrbit(Session().Car.transform.eulerAngles.y + 215f, 10f, 7f, 46f);
             }));
             Steps.Enqueue((0.4f, () => Capture("62_photo_sepia_cinema")));
             Steps.Enqueue((0.1f, () =>

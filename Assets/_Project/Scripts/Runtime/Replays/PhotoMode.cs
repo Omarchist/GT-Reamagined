@@ -30,7 +30,7 @@ namespace GTR.Replays
             ("Vivid", 1.45f, Color.white, 0f),
             ("Faded", 0.6f, new Color(1.02f, 1f, 0.94f), 0.08f),
             ("Mono", 0f, Color.white, 0f),
-            ("Sepia", 0f, new Color(1.08f, 0.9f, 0.68f), 0.03f),
+            ("Sepia", 0f, new Color(1.22f, 1.02f, 0.78f), 0.07f),
             ("Cool", 0.8f, new Color(0.86f, 0.96f, 1.08f), 0.02f),
         };
 
@@ -76,6 +76,7 @@ namespace GTR.Replays
 
         // UI.
         private Canvas _canvas, _frameCanvas;
+        private RectTransform _barTop, _barBottom;
         private RectTransform _panel, _help, _toastBox;
         private Text _toast, _status;
         private MenuList _menu;
@@ -161,9 +162,11 @@ namespace GTR.Replays
         {
             _frameCanvas = RetroUI.CreateCanvas(_camera, "Photo Frame", 60);
             _frameCanvas.transform.SetParent(transform, false);
-            float bar = Mathf.Clamp01((1f - (Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f) / CinemaAspect) * 0.5f);
-            RetroUI.Panel(RetroUI.Rect(_frameCanvas.transform, "Top", new Vector2(0f, 1f - bar), Vector2.one), Color.black);
-            RetroUI.Panel(RetroUI.Rect(_frameCanvas.transform, "Bottom", Vector2.zero, new Vector2(1f, bar)), Color.black);
+            _barTop = RetroUI.Rect(_frameCanvas.transform, "Top", new Vector2(0f, 0.87f), Vector2.one);
+            _barBottom = RetroUI.Rect(_frameCanvas.transform, "Bottom", Vector2.zero, new Vector2(1f, 0.13f));
+            RetroUI.Panel(_barTop, Color.black);
+            RetroUI.Panel(_barBottom, Color.black);
+            FitBars();
 
             _canvas = RetroUI.CreateCanvas(_camera, "Photo Mode", 70);
             _canvas.transform.SetParent(transform, false);
@@ -215,6 +218,16 @@ namespace GTR.Replays
         }
 
         private static int Step(int value, int step, int count) => ((value + step) % count + count) % count;
+
+        /// <summary>Cinema bars for the picture's own shape (the camera's aspect, not the window's).</summary>
+        private void FitBars()
+        {
+            if (_barTop == null || _camera == null) return;
+            float aspect = _camera.aspect > 0.1f ? _camera.aspect : 16f / 9f;
+            float bar = Mathf.Clamp((1f - aspect / CinemaAspect) * 0.5f, 0f, 0.4f);
+            _barTop.anchorMin = new Vector2(0f, 1f - bar);
+            _barBottom.anchorMax = new Vector2(1f, bar);
+        }
 
         private void SetSettingsOpen(bool open)
         {
@@ -269,6 +282,7 @@ namespace GTR.Replays
                 };
             }
             if (_frameCanvas != null) _frameCanvas.gameObject.SetActive(s.cinema);
+            FitBars();
             RefreshHelp();
         }
 
@@ -369,6 +383,7 @@ namespace GTR.Replays
 
             Steer(k, g, dt);
             MoveCamera();
+            FitBars();
         }
 
         private void Steer(Keyboard k, Gamepad g, float dt)

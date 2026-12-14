@@ -817,7 +817,7 @@ namespace GTR.Race
             Transform root = _pauseCanvas.transform;
             RetroUI.Panel(RetroUI.Rect(root, "Dim", Vector2.zero, Vector2.one), new Color(0f, 0f, 0f, 0.55f));
 
-            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 178f + (_ghost != null ? 14f : 0f) + (_session != null ? 14f : 0f)));
+            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 150f));
             panel.pivot = new Vector2(0.5f, 0.5f);
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -20f), new Vector2(0f, -4f)),
@@ -825,7 +825,8 @@ namespace GTR.Race
 
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(14f, 6f), new Vector2(-8f, -26f));
             DrivingAssists aids = _car.Assists;
-            _pauseMenu = new MenuList(list, _camera, 10, 14f)
+            const float rowHeight = 12f;
+            _pauseMenu = new MenuList(list, _camera, 10, rowHeight)
                 .AddAction("Resume", () => SetPaused(false))
                 .AddAction(_session != null ? "Restart session" : "Restart", Restart);
             if (_session != null)
@@ -841,6 +842,7 @@ namespace GTR.Race
             if (_ghost != null)
                 _pauseMenu.AddOption("Ghost", () => OnOff(_ghost.Visible), _ => { _ghost.Visible = !_ghost.Visible; GameSession.ShowGhost = _ghost.Visible; });
             _pauseMenu.AddAction("Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene));
+            panel.sizeDelta = new Vector2(200f, 34f + _pauseMenu.Count * rowHeight);
             _pauseMenu.Refresh();
         }
 

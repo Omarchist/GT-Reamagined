@@ -99,11 +99,10 @@ namespace GTR.Replays
                     break;
                 case Mode.Side:
                 {
-                    float half = 1f;
-                    var box = car.GetComponent<BoxCollider>();
-                    if (box != null) half = box.size.x * 0.5f + 0.12f;
-                    // On the flank, low, looking along the car and slightly in.
-                    cam.SetPositionAndRotation(car.TransformPoint(new Vector3(half, 0.55f, -0.6f)), car.rotation * Quaternion.Euler(4f, -7f, 0f));
+                    // Out from the flank (clear of the mirrors), low, by the rear wheel, looking along the car and slightly in.
+                    Bounds body = BodyBounds(car);
+                    Vector3 at = new Vector3(body.max.x + 0.55f, Mathf.Max(0.45f, body.min.y + 0.5f), Mathf.Lerp(body.min.z, body.max.z, 0.2f));
+                    cam.SetPositionAndRotation(car.TransformPoint(at), car.rotation * Quaternion.Euler(3f, -5f, 0f));
                     break;
                 }
                 case Mode.Aerial:
@@ -111,6 +110,31 @@ namespace GTR.Replays
                     return;
             }
             _camera.fieldOfView = _baseFov;
+        }
+
+        private readonly Dictionary<Transform, Bounds> _bodies = new Dictionary<Transform, Bounds>();
+
+        /// <summary>The car's bodywork in car space (from its model, not the blob shadow).</summary>
+        private Bounds BodyBounds(Transform car)
+        {
+            if (_bodies.TryGetValue(car, out Bounds cached)) return cached;
+            bool any = false;
+            Bounds bounds = new Bounds(new Vector3(0f, 0.7f, 0f), new Vector3(1.8f, 1.3f, 4.3f));
+            foreach (MeshFilter mesh in car.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mesh.sharedMesh == null || mesh.name == "Shadow") continue;
+                Bounds local = mesh.sharedMesh.bounds;
+                Vector3 c = local.center, e = local.extents;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = c + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    Vector3 p = car.InverseTransformPoint(mesh.transform.TransformPoint(corner));
+                    if (!any) { bounds = new Bounds(p, Vector3.zero); any = true; }
+                    else bounds.Encapsulate(p);
+                }
+            }
+            _bodies[car] = bounds;
+            return bounds;
         }
 
         /// <summary>Puts the camera's field of view back.</summary>
