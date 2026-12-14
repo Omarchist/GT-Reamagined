@@ -56,12 +56,13 @@ namespace GTR.EditorTools.Tracks
             };
 
             // Road course: off the banking at the exit of turn 1, round the infield, onto the back straight.
+            // It climbs over the infield crest (13 m) and drops back to the oval; the oval itself stays flat so the banking reads true.
             var infield = new[]
             {
-                P(418.6f, 101, h), P(408, 162, 0.8f), P(372, 196, 1.2f), P(326, 190, 1.6f), P(300, 172, 2.0f),
-                P(240, 128, 2.6f), P(170, 112, 3.0f), P(118, 140, 3.4f), P(112, 196, 3.6f), P(80, 246, 3.4f),
-                P(24, 250, 3.0f), P(-24, 214, 2.4f), P(-70, 172, 2.0f), P(-128, 166, 1.8f), P(-172, 200, 1.6f),
-                P(-160, 252, 1.4f), P(-112, 292, 1.0f), P(-128, 334, 0.6f), P(-200, 352, h),
+                P(418.6f, 101, h), P(408, 162, 1.5f), P(372, 196, 3.5f), P(326, 190, 5.5f), P(300, 172, 7.5f),
+                P(240, 128, 9.5f), P(170, 112, 11f), P(118, 140, 12.5f), P(112, 196, 13f), P(80, 246, 11.5f),
+                P(24, 250, 9f), P(-24, 214, 7f), P(-70, 172, 5.5f), P(-128, 166, 4.5f), P(-172, 200, 4f),
+                P(-160, 252, 3f), P(-112, 292, 2f), P(-128, 334, 1f), P(-200, 352, h),
             };
 
             // ---------------- layouts ----------------
@@ -88,7 +89,7 @@ namespace GTR.EditorTools.Tracks
             spec.Hills.Add(new HillSpec { Centre = new Vector2(610, -170), Height = 38f, Radius = 90f, Mesa = true });
             spec.Hills.Add(new HillSpec { Centre = new Vector2(-610, -160), Height = 28f, Radius = 70f, Mesa = true });
             spec.Hills.Add(new HillSpec { Centre = new Vector2(60, 540), Height = 24f, Radius = 60f, Mesa = true });
-            spec.Hills.Add(new HillSpec { Centre = new Vector2(0, 175), Height = 1.5f, Radius = 120f });   // infield crest
+            spec.Hills.Add(new HillSpec { Centre = new Vector2(80, 180), Height = 10f, Radius = 130f });   // infield crest under the road course
 
             // ---------------- what grows ----------------
             spec.Scenery = new SceneryMix

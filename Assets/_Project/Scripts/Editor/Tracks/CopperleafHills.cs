@@ -47,6 +47,9 @@ namespace GTR.EditorTools.Tracks
                 AssetKey = "CopperleafHills",
                 PlanScale = 1.25f,
                 Seed = 1031,
+                // Phase 9: steeper valley and ridge, plus rolling crests and dips between the plan points.
+                HeightScale = 1.6f,
+                Undulation = 2.5f,
             };
 
             // ---------------- sections of the venue ----------------

@@ -13,8 +13,13 @@ Both are generated like Copperleaf Hills (data in `Scripts/Editor/Tracks`, built
 Generator additions: `CircuitSpec.Banks` (banked corners; the road, kerbs and barriers tilt and
 `TrackInfo.BankAt` feeds the AI's corner speeds), `CircuitSpec.Sea` (shoreline, beach, animated
 water via `WaterSurface`), `SceneryMix` (deciduous, evergreen, palm, umbrella pine, cactus, bush,
-rocks), mesa hills, and lighthouse / water tower / hangar buildings. Copperleaf Hills builds
-exactly as before.
+rocks), mesa hills, and lighthouse / water tower / hangar buildings.
+
+Elevation: `CircuitSpec.HeightScale` stretches the plan heights and hills, `Undulation` (metres, over
+`UndulationWavelength`) adds rolling crests and dips that fade out near the start lines, and
+`HeightSmoothing` averages the profile so crests stay round (radius 550 m or more, grades up to about
+12%). Copperleaf Hills climbs 0 to 32 m (×1.6 plus 2.5 m undulation), Saltwind Bay 5 to 45 m (×1.6),
+and the Red Mesa Road Course crosses a 13 m infield crest. The Red Mesa Oval stays flat apart from its banking.
 
 Build them from the GTR menu or batch:
 `-executeMethod GTR.EditorTools.Tracks.TrackPreviewCapture.BuildAndCaptureAll -gtrTracks SaltwindBay,RedMesaSpeedway`.

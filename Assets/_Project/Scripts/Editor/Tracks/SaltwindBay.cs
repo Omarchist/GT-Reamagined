@@ -38,6 +38,8 @@ namespace GTR.EditorTools.Tracks
                 AssetKey = "SaltwindBay",
                 PlanScale = 1.25f,
                 Seed = 2207,
+                // Phase 9: a higher headland and cliff road (the promenade stays just above the sea).
+                HeightScale = 1.6f,
             };
 
             // ---------------- sections of the venue ----------------

@@ -13,6 +13,13 @@ namespace GTR.EditorTools.Tracks
         public string TrackName;
         public string AssetKey;          // used for folder and scene names
         public float PlanScale = 1f;
+        /// <summary>Multiplies every control point height and hill height (more climb and drop).</summary>
+        public float HeightScale = 1f;
+        /// <summary>Rolling crests and dips laid over the road, in metres (0 = none). Fades out near the start lines.</summary>
+        public float Undulation = 0f;
+        public float UndulationWavelength = 420f;
+        /// <summary>Samples (4 m each) either side used to smooth the road's height profile, so crests stay drivable at speed.</summary>
+        public int HeightSmoothing = 6;
         public int Seed = 1;
 
         public readonly List<LayoutSpec> Layouts = new List<LayoutSpec>();

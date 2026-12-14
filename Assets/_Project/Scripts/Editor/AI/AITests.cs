@@ -41,6 +41,8 @@ namespace GTR.EditorTools.AI
             public float Clock;
             // Where things go wrong: the latest state (updated every step) and a log of offs and resets.
             public string LastState = "";
+            public bool Airborne, Tipped;
+            public float AirTime;
             public readonly List<string> Events = new List<string>();
             public readonly List<float> LapTimes = new List<float>();
         }
@@ -65,11 +67,45 @@ namespace GTR.EditorTools.AI
         /// <summary>With -gtrTrack &lt;text&gt;: only scenes whose name contains it (section 1 and 3 only).</summary>
         private static string _onlyTrack;
 
+        /// <summary>
+        /// With -gtrProfile a-b: the height of the first collider hit straight down at sideways
+        /// offsets -13..13 m (and its name's first letter) at centreline points a..b of each
+        /// filtered track, relative to the centreline point, to find bumps, steps and gaps.
+        /// </summary>
+        private static void AppendProfiles(StringBuilder report, string scene)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-gtrProfile");
+            if (at < 0 || at + 1 >= args.Length) return;
+            string[] range = args[at + 1].Split('-');
+            if (range.Length != 2 || !int.TryParse(range[0], out int from) || !int.TryParse(range[1], out int to)) return;
+            TrackInfo track = OpenTrack(scene, out _);
+            if (track == null) return;
+            report.AppendLine($"Cross-sections of {track.DisplayName} (height above the centreline point; R road, V verge, K kerb, B barrier, G ground; bank = rise per m to the right)");
+            var line = new StringBuilder();
+            for (int i = from; i <= to && i < track.Centreline.Length; i++)
+            {
+                Vector3 c = track.Centreline[i];
+                Vector3 right = track.RightAt(i);
+                line.Clear();
+                line.Append($"{i,4} bank {track.BankAt(i):0.000}:");
+                for (int lat = -13; lat <= 13; lat++)
+                {
+                    Vector3 o = c + right * lat + Vector3.up * 20f;
+                    if (Physics.Raycast(o, Vector3.down, out RaycastHit h, 60f, ~0, QueryTriggerInteraction.Ignore))
+                        line.Append($" {h.point.y - c.y,5:0.00}{h.collider.name[0]}");
+                    else line.Append("     -  ");
+                }
+                report.AppendLine(line.ToString());
+            }
+            report.AppendLine();
+        }
+
         private static void AppendEvents(StringBuilder report, Runner r, string label)
         {
             if (r.Events.Count == 0) return;
             report.AppendLine($"    {label}:");
-            for (int i = 0; i < r.Events.Count && i < 6; i++) report.AppendLine("      " + r.Events[i]);
+            for (int i = 0; i < r.Events.Count && i < 8; i++) report.AppendLine("      " + r.Events[i]);
         }
 
         public static string Run(bool quick)
@@ -92,6 +128,7 @@ namespace GTR.EditorTools.AI
                 report.AppendLine($"{"Track",-28} {"Level",-7} {"lap 1",9} {"lap 2",9} {"line est",9} {"offs",5} {"resets",6} {"max miss",8}");
                 foreach (string scene in quick ? new List<string> { gp } : scenes)
                 {
+                    if (!string.IsNullOrEmpty(_onlyTrack)) AppendProfiles(report, scene);
                     foreach (AIDifficulty level in (AIDifficulty[])Enum.GetValues(typeof(AIDifficulty)))
                     {
                         TrackInfo track = OpenTrack(scene, out CarCatalog catalog);
@@ -302,6 +339,14 @@ namespace GTR.EditorTools.AI
                     r.MaxMiss = Mathf.Max(r.MaxMiss, miss);
                     bool off = Mathf.Abs(r.Laps.Lateral) > track.RoadHalfWidth + 0.8f;
                     r.LastState = Describe(r, track, line);
+                    int grounded = 0;
+                    foreach (VehicleController.Wheel w in r.Car.Wheels) if (w.Grounded) grounded++;
+                    r.AirTime = grounded == 0 ? r.AirTime + Dt : 0f;
+                    bool airborne = r.AirTime > 0.15f, tipped = r.Car.transform.up.y < 0.75f;
+                    if (airborne && !r.Airborne) r.Events.Add($"air   t={r.Clock:0.0}s {r.LastState}");
+                    if (tipped && !r.Tipped) r.Events.Add($"tilt  t={r.Clock:0.0}s {r.LastState}");
+                    r.Airborne = airborne;
+                    r.Tipped = tipped;
                     if (off && !r.Off)
                     {
                         r.Offs++;
@@ -318,8 +363,14 @@ namespace GTR.EditorTools.AI
         {
             int i = Mathf.Max(0, r.Driver.LineIndex);
             Vector3 p = r.Car.Body.position;
-            string under = Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore)
-                ? $"{hit.collider.name} {p.y - hit.point.y:0.00}m below" : "nothing below";
+            string under = "nothing below";
+            float nearest = float.MaxValue;
+            foreach (RaycastHit h in Physics.RaycastAll(p + Vector3.up * 3f, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.transform.IsChildOf(r.Car.transform) || h.distance >= nearest) continue;
+                nearest = h.distance;
+                under = $"{h.collider.name} {p.y - h.point.y:0.00}m below";
+            }
             int grounded = 0;
             foreach (VehicleController.Wheel w in r.Car.Wheels) if (w.Grounded) grounded++;
             return $"d={r.Laps.DistanceIntoLap:0}m idx={i} v={r.Car.Velocity.magnitude * 3.6f:0}km/h lat={r.Laps.Lateral:0.0} line={line.Offset[i]:0.0} " +

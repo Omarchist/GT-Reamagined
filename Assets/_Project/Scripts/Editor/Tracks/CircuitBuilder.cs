@@ -179,7 +179,7 @@ namespace GTR.EditorTools.Tracks
 
         // ------------------------------------------------------------------ roads
 
-        private static Vector3 Scale(CircuitSpec spec, Vector3 p) => new Vector3(p.x * spec.PlanScale, p.y, p.z * spec.PlanScale);
+        private static Vector3 Scale(CircuitSpec spec, Vector3 p) => new Vector3(p.x * spec.PlanScale, p.y * spec.HeightScale, p.z * spec.PlanScale);
         private static Vector2 Scale(CircuitSpec spec, Vector2 p) => p * spec.PlanScale;
 
         private static TrackPath MakePath(CircuitSpec spec, LayoutSpec layout, float bankPivot = RoadHalfWidth)
@@ -187,10 +187,49 @@ namespace GTR.EditorTools.Tracks
             var points = new Vector3[layout.Points.Length];
             for (int i = 0; i < points.Length; i++) points[i] = Scale(spec, layout.Points[i]);
             var path = TrackPath.FromControlPoints(points, Spacing);
+            ShapeHeights(spec, path);
             path.StartAt(Scale(spec, layout.StartLine));
             path.BankPivot = bankPivot;
             ApplyBanks(spec, path);
             return path;
+        }
+
+        /// <summary>
+        /// Rolling crests and dips (a function of plan position, so layouts that share a stretch of
+        /// road get the same heights there), then a smoothed height profile.
+        /// </summary>
+        private static void ShapeHeights(CircuitSpec spec, TrackPath path)
+        {
+            int n = path.Count;
+            if (spec.Undulation > 0f)
+            {
+                float k = 2f * Mathf.PI / Mathf.Max(50f, spec.UndulationWavelength);
+                float p1 = spec.Seed * 0.37f, p2 = spec.Seed * 0.71f;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 p = path.Points[i];
+                    float near = float.MaxValue;
+                    foreach (LayoutSpec l in spec.Layouts)
+                        near = Mathf.Min(near, (new Vector2(p.x, p.z) - Scale(spec, l.StartLine)).magnitude);
+                    float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(80f, 220f, near));
+                    float u = 0.6f * Mathf.Sin(k * (0.8f * p.x + 0.6f * p.z) + p1)
+                              + 0.4f * Mathf.Sin(k / 0.73f * (-0.5f * p.x + 0.87f * p.z) + p2);
+                    path.Points[i].y += spec.Undulation * u * fade;
+                }
+            }
+            int r = Mathf.Max(0, spec.HeightSmoothing);
+            if (r == 0) return;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var y = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float sum = 0f;
+                    for (int j = -r; j <= r; j++) sum += path.Points[path.Wrap(i + j)].y;
+                    y[i] = sum / (2 * r + 1);
+                }
+                for (int i = 0; i < n; i++) path.Points[i].y = y[i];
+            }
         }
 
         /// <summary>
@@ -404,9 +443,9 @@ namespace GTR.EditorTools.Tracks
                 {
                     // Flat top, steep sides, a ragged rim.
                     float d = Mathf.Sqrt(d2) * (0.94f + 0.12f * Mathf.PerlinNoise(x * 0.02f + o.x, z * 0.02f + o.y));
-                    h += hill.Height * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(r * 0.78f, r * 1.06f, d)));
+                    h += hill.Height * ctx.Spec.HeightScale * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(r * 0.78f, r * 1.06f, d)));
                 }
-                else h += hill.Height * Mathf.Exp(-d2 / (2f * r * r));
+                else h += hill.Height * ctx.Spec.HeightScale * Mathf.Exp(-d2 / (2f * r * r));
             }
 
             SeaSpec sea = ctx.Spec.Sea;
