@@ -15,8 +15,10 @@ namespace GTR.Race
 {
     /// <summary>
     /// Runs a drive on a track scene in the mode picked in Sandbox: Free Run, Time Trial (with the
-    /// best-lap ghost) or Quick Race (AI opponents on a grid, run by a <see cref="RaceDirector"/>),
-    /// or a career event (a race set up by <see cref="CareerRun"/>, paid out when the player finishes).
+    /// best-lap ghost), Quick Race (AI opponents on a grid, run by a <see cref="RaceDirector"/>) or
+    /// a session of a Race Weekend (practice or qualifying, run by a <see cref="SessionDirector"/>,
+    /// or the race from the grid qualifying set; see <see cref="RaceWeekend"/>), or a career event
+    /// (a race or weekend set up by <see cref="CareerRun"/>, paid out when the player finishes).
     /// Puts the player's chosen car on the track, wires up the camera, HUD and lap timer, and
     /// handles reset, camera changes, the pause menu and the results screen.
     /// The scene builders place one of these with a default car, so any track scene can be
@@ -47,6 +49,13 @@ namespace GTR.Race
         private WeatherSystem _weather;
         private readonly List<VehicleController> _field = new List<VehicleController>();
 
+        private RacePlan _plan;
+        private bool _weekend;
+        private SessionKind _sessionKind = SessionKind.Race;
+        private SessionDirector _session;
+        private SessionResults _sessionResults;
+        private List<WeekendDriver> _drivers;
+
         private CareerEvent _event;
         private List<ChampionshipEntrant> _fixedField;
         private CareerResult _reward;
@@ -61,8 +70,13 @@ namespace GTR.Race
         public WeatherSystem Weather => _weather;
         public CareerResult Reward => _reward;
         public CareerRewards Rewards => _rewards;
-        /// <summary>A race against AI cars: a quick race or a career event.</summary>
-        public bool IsRace => _mode == RaceMode.QuickRace || _mode == RaceMode.Career;
+        /// <summary>Practice or qualifying of a race weekend (null otherwise).</summary>
+        public SessionDirector Session => _session;
+        public SessionResults SessionBoard => _sessionResults;
+        /// <summary>Against AI cars: a quick race, a career event or a race weekend (any session).</summary>
+        public bool IsRace => _mode == RaceMode.QuickRace || _mode == RaceMode.Career || _mode == RaceMode.Weekend;
+
+        private bool TimedSession => _weekend && _sessionKind != SessionKind.Race;
 
         private void Start()
         {
@@ -72,6 +86,7 @@ namespace GTR.Race
             _track = FindAnyObjectByType<TrackInfo>();
             _mode = GameSession.FromMenu ? GameSession.Mode : RaceMode.FreeRun;
             if (_mode == RaceMode.Career && CareerRun.Event == null) _mode = RaceMode.FreeRun;
+            if (_mode == RaceMode.Weekend && !RaceWeekend.Active) _mode = RaceMode.FreeRun;
             if (_track == null || _track.Centreline.Length < 8) _mode = RaceMode.FreeRun;
             if (_mode == RaceMode.Career)
             {
@@ -79,24 +94,43 @@ namespace GTR.Race
                 _fixedField = CareerRun.FixedField();
             }
 
-            List<Pose> grid = null;
+            // What the race (or weekend) is: the weekend's plan, the career event's, or the Sandbox settings.
+            _weekend = RaceWeekend.Active && RaceWeekend.Plan != null && (_mode == RaceMode.Weekend || _mode == RaceMode.Career);
+            _plan = _weekend ? RaceWeekend.Plan
+                : _event != null ? CareerRun.PlanFor(_event, WeekendFormat.RaceOnly)
+                : RacePlan.FromSandbox(false);
+            _sessionKind = _weekend ? RaceWeekend.Session : SessionKind.Race;
+
+            CarSpec playerSpec = PlayerSpec();
+            List<WeekendDriver> order = null;
+            List<Pose> poses = null;
             int playerSlot = 0;
             if (IsRace)
             {
-                int opponents = _event == null ? GameSession.Opponents
-                    : _fixedField != null ? _fixedField.Count
-                    : _event.Opponents;
-                int cars = opponents + 1;
-                GridStart start = _event != null ? _event.Grid : GameSession.Grid;
-                grid = RaceDirector.GridSlots(_track, cars);
-                var random = new System.Random(System.Environment.TickCount);
-                playerSlot = start == GridStart.Pole ? 0
-                    : start == GridStart.Back ? cars - 1
-                    : random.Next(cars);
+                // The field: kept for the whole weekend once its first session has picked it.
+                _drivers = _weekend ? RaceWeekend.Field : null;
+                if (_drivers == null)
+                {
+                    _drivers = PickDrivers(playerSpec);
+                    if (_weekend) RaceWeekend.Field = _drivers;
+                }
+
+                if (TimedSession)
+                {
+                    order = _drivers;
+                    poses = SessionPoses(order);
+                }
+                else
+                {
+                    order = _weekend ? RaceWeekend.GridOrder()
+                        : RaceWeekend.GridOrder(_drivers, null, _plan.Grid, new System.Random(System.Environment.TickCount));
+                    poses = RaceDirector.GridSlots(_track, order.Count);
+                }
+                playerSlot = Mathf.Max(0, order.FindIndex(d => d.player));
             }
 
-            if (grid != null) SpawnPlayer(grid[playerSlot].position, grid[playerSlot].rotation);
-            else SpawnPlayer(null, null);
+            if (poses != null) SpawnPlayer(playerSpec, poses[playerSlot].position, poses[playerSlot].rotation);
+            else SpawnPlayer(playerSpec, null, null);
 
             _laps = gameObject.AddComponent<LapTimer>();
             if (_track != null) _laps.Begin(_track, _car.transform, _car.Spec.id);
@@ -105,29 +139,23 @@ namespace GTR.Race
             _hud = new GameObject("HUD").AddComponent<RaceHud>();
             _hud.Build(_camera, _car, _track != null ? _laps : null, trackName);
 
-            // Time of day and weather: what was picked in the menu, or the scene's own settings
-            // when the track is played straight from the editor.
-            _weather = FindAnyObjectByType<WeatherSystem>();
-            if (_weather == null) _weather = gameObject.AddComponent<WeatherSystem>();
-            if (_event != null)
-                _weather.Configure(_event.Time, _event.Weather,
-                    GameSession.ClockSpeeds[Mathf.Clamp(_event.ClockIndex, 0, GameSession.ClockSpeeds.Length - 1)],
-                    _event.ChangingWeather, System.Environment.TickCount);
-            else if (GameSession.FromMenu)
-                _weather.Configure(GameSession.TimeOfDay, GameSession.Weather, GameSession.ClockSpeed, GameSession.ChangingWeather, System.Environment.TickCount);
-            _weather.Announce += text => _hud.ShowMessage(text, 3f);
-            _hud.SetConditions(_weather);
+            ConfigureWeather();
+
+            if (TimedSession)
+            {
+                StartSession(order, poses);
+                _hud.SetMode($"{ModeLabel()}  ·  {RaceWeekend.SessionName(_sessionKind)}");
+                return;
+            }
 
             switch (_mode)
             {
                 case RaceMode.QuickRace:
-                    StartRace(grid, playerSlot);
-                    break;
+                case RaceMode.Weekend:
                 case RaceMode.Career:
-                    StartRace(grid, playerSlot);
-                    _hud.SetMode(_event.IsRound
-                        ? $"{_event.Championship.Name.ToUpperInvariant()}  ·  ROUND {_event.Round + 1}/{_event.Championship.Rounds.Count}"
-                        : _event.Name.ToUpperInvariant());
+                    StartRace(order, poses, playerSlot);
+                    if (_weekend) _hud.SetMode($"{ModeLabel()}  ·  FROM P{playerSlot + 1}");
+                    else if (_mode == RaceMode.Career) _hud.SetMode(ModeLabel());
                     break;
                 case RaceMode.TimeTrial:
                     _ghost = gameObject.AddComponent<GhostRunner>();
@@ -142,73 +170,236 @@ namespace GTR.Race
             }
         }
 
-        // ------------------------------------------------------------ quick race
-
-        private void StartRace(List<Pose> grid, int playerSlot)
+        /// <summary>The label under the car and track: the career event or round, or "RACE WEEKEND".</summary>
+        private string ModeLabel()
         {
-            CarCatalog catalog = CarCatalog.Load();
-            var random = new System.Random(System.Environment.TickCount ^ 0x5f3759df);
-            int opponents = grid.Count - 1;
-            List<CarSpec> field = new List<CarSpec>();
-            List<string> names = null;
-            if (_fixedField != null && catalog != null)
+            if (_event != null)
+                return _event.IsRound
+                    ? $"{_event.Championship.Name.ToUpperInvariant()}  ·  ROUND {_event.Round + 1}/{_event.Championship.Rounds.Count}"
+                    : _event.Name.ToUpperInvariant();
+            return "RACE WEEKEND";
+        }
+
+        /// <summary>
+        /// Time of day and weather: from the race plan (a race, weekend or career event), what was
+        /// picked in the menu (Time Trial, Free Run), or the scene's own settings when the track is
+        /// played straight from the editor. In a weekend, a random pick is made once for every
+        /// session, and changeable weather carries on where the last session left it.
+        /// </summary>
+        private void ConfigureWeather()
+        {
+            _weather = FindAnyObjectByType<WeatherSystem>();
+            if (_weather == null) _weather = gameObject.AddComponent<WeatherSystem>();
+            if (IsRace)
             {
-                // A championship keeps its drivers and cars from round 1.
-                names = new List<string>();
-                foreach (ChampionshipEntrant entrant in _fixedField)
+                TimeOfDay time = _weekend && RaceWeekend.ResolvedTime.HasValue ? RaceWeekend.ResolvedTime.Value : _plan.Time;
+                WeatherKind kind = _weekend && RaceWeekend.ResolvedWeather.HasValue ? RaceWeekend.ResolvedWeather.Value : _plan.Weather;
+                _weather.Configure(time, kind, _plan.ClockSpeed, _plan.ChangingWeather, System.Environment.TickCount);
+                if (_weekend)
                 {
-                    field.Add(catalog.Find(entrant.carId) ?? _car.Spec);
-                    names.Add(entrant.name);
+                    RaceWeekend.ResolvedTime = _weather.StartTime;
+                    RaceWeekend.ResolvedWeather = _weather.StartWeather;
+                    if (_plan.ChangingWeather && RaceWeekend.Weather.HasValue) _weather.Restore(RaceWeekend.Weather.Value);
                 }
             }
-            else if (_event != null && catalog != null)
-            {
-                List<CarSpec> pool = CareerRun.Pool(_event.Rules);
-                if (pool.Count == 0) pool.Add(_car.Spec);
-                field = RaceDirector.PickField(pool, _car.Spec, FieldChoice.Similar, opponents, _track, random);
-            }
-            else if (catalog != null)
-                field = RaceDirector.PickField(catalog, _car.Spec, GameSession.Field, opponents, _track, random);
+            else if (GameSession.FromMenu)
+                _weather.Configure(GameSession.TimeOfDay, GameSession.Weather, GameSession.ClockSpeed, GameSession.ChangingWeather, System.Environment.TickCount);
+            _weather.Announce += text => _hud.ShowMessage(text, 3f);
+            _hud.SetConditions(_weather);
+        }
 
+        // ------------------------------------------------------------ the field
+
+        /// <summary>
+        /// The AI drivers and their cars, plus the player (last): a championship's drivers from
+        /// round 1, cars a career event's rules allow, or the Sandbox's choice of opponent cars.
+        /// </summary>
+        private List<WeekendDriver> PickDrivers(CarSpec playerSpec)
+        {
+            var random = new System.Random(System.Environment.TickCount ^ 0x5f3759df);
+            var drivers = new List<WeekendDriver>();
+            if (_fixedField != null)
+            {
+                // A championship keeps its drivers and cars from round 1.
+                foreach (ChampionshipEntrant entrant in _fixedField)
+                    drivers.Add(new WeekendDriver { name = entrant.name, carId = entrant.carId, seed = RaceWeekend.StableSeed(entrant.name) });
+            }
+            else
+            {
+                CarCatalog catalog = CarCatalog.Load();
+                int opponents = _plan.Opponents;
+                List<CarSpec> cars = new List<CarSpec>();
+                if (catalog != null && _event != null)
+                {
+                    List<CarSpec> pool = CareerRun.Pool(_event.Rules);
+                    if (pool.Count == 0) pool.Add(playerSpec);
+                    cars = RaceDirector.PickField(pool, playerSpec, FieldChoice.Similar, opponents, _track, random);
+                }
+                else if (catalog != null)
+                    cars = RaceDirector.PickField(catalog, playerSpec, _plan.Field, opponents, _track, random);
+
+                int nameOffset = random.Next(64);
+                for (int i = 0; i < cars.Count; i++)
+                    drivers.Add(new WeekendDriver { name = RaceDirector.DriverName(nameOffset + i), carId = cars[i].id, seed = random.Next() });
+            }
+            drivers.Add(new WeekendDriver { name = "YOU", carId = playerSpec != null ? playerSpec.id : null, player = true });
+            return drivers;
+        }
+
+        /// <summary>
+        /// Practice and qualifying: the player starts in the pole slot behind the line, the AI
+        /// spread evenly round the lap ahead (each starts with an out-lap to the line).
+        /// </summary>
+        private List<Pose> SessionPoses(List<WeekendDriver> order)
+        {
+            var poses = new List<Pose>(order.Count);
+            Pose pole = RaceDirector.GridSlots(_track, 1)[0];
+            RacingLine line = RacingLine.For(_track);
+            float loop = _track.LoopLength;
+            int ai = order.Count - 1, k = 0;
+            foreach (WeekendDriver d in order)
+            {
+                if (d.player) { poses.Add(pole); continue; }
+                float along = Mathf.Repeat(-12f + loop * (k + 1) / (ai + 1), loop);
+                int i = IndexAtDistance(_track, along);
+                int n = line.Count;
+                Vector3 position = AIDriver.GroundAt(line.PointAt(i, 0f)) + Vector3.up * 0.6f;
+                Vector3 forward = line.Points[(i + 2) % n] - line.Points[i];
+                forward.y = 0f;
+                poses.Add(new Pose(position, Quaternion.LookRotation(forward.sqrMagnitude > 0.01f ? forward : Vector3.forward)));
+                k++;
+            }
+            return poses;
+        }
+
+        private static int IndexAtDistance(TrackInfo track, float along)
+        {
+            float[] dist = track.Distances;
+            int lo = 0, hi = dist.Length - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (dist[mid] <= along) lo = mid; else hi = mid - 1;
+            }
+            return lo;
+        }
+
+        /// <summary>An AI car for a driver of the field, with its driver and lap timer.</summary>
+        private RaceEntrant BuildAI(WeekendDriver d, Pose pose, int number, AISkill skill)
+        {
+            CarCatalog catalog = CarCatalog.Load();
+            CarSpec spec = (catalog != null ? catalog.Find(d.carId) : null) ?? _car.Spec;
+            var assists = new DrivingAssists { abs = true, tractionControl = true, stabilityControl = true, automaticGearbox = true };
+            VehicleController car = CarFactory.Build(spec, pose.position, pose.rotation, false, assists);
+            car.name = $"AI {number} {spec.DisplayName}";
+
+            var driver = car.gameObject.AddComponent<AIDriver>();
+            driver.Setup(car, _track, skill.Varied(new System.Random(d.seed)), _field, d.seed);
+            var laps = car.gameObject.AddComponent<LapTimer>();
+            laps.Begin(_track, car.transform, null);
+            driver.ResetToTrack += _ => laps.Invalidate();
+            _field.Add(car);
+            return new RaceEntrant { Name = d.name, Car = car, Laps = laps, Driver = driver, Entry = d };
+        }
+
+        // ------------------------------------------------------------ race
+
+        private void StartRace(List<WeekendDriver> order, List<Pose> grid, int playerSlot)
+        {
             var entrants = new List<RaceEntrant>();
             _field.Clear();
             _field.Add(_car);
-            entrants.Add(new RaceEntrant { Name = "YOU", Car = _car, Laps = _laps, IsPlayer = true, GridSlot = playerSlot });
+            entrants.Add(new RaceEntrant { Name = "YOU", Car = _car, Laps = _laps, IsPlayer = true, GridSlot = playerSlot, Entry = order[playerSlot] });
 
-            AISkill skill = AISkill.For(_event != null ? _event.Difficulty : GameSession.Difficulty);
-            int nameOffset = random.Next(64);
-            int aiIndex = 0;
-            for (int slot = 0; slot < grid.Count && aiIndex < field.Count; slot++)
+            AISkill skill = AISkill.For(_plan.Difficulty);
+            int number = 0;
+            for (int slot = 0; slot < order.Count; slot++)
             {
                 if (slot == playerSlot) continue;
-                CarSpec spec = field[aiIndex];
-                var assists = new DrivingAssists { abs = true, tractionControl = true, stabilityControl = true, automaticGearbox = true };
-                VehicleController car = CarFactory.Build(spec, grid[slot].position, grid[slot].rotation, false, assists);
-                car.name = $"AI {aiIndex + 1} {spec.DisplayName}";
-
-                var driver = car.gameObject.AddComponent<AIDriver>();
-                driver.Setup(car, _track, skill.Varied(random), _field, random.Next());
-                var laps = car.gameObject.AddComponent<LapTimer>();
-                laps.Begin(_track, car.transform, null);
-                driver.ResetToTrack += _ => laps.Invalidate();
-
-                _field.Add(car);
-                entrants.Add(new RaceEntrant
-                {
-                    Name = names != null ? names[aiIndex] : RaceDirector.DriverName(nameOffset + aiIndex),
-                    Car = car,
-                    Laps = laps,
-                    Driver = driver,
-                    GridSlot = slot,
-                });
-                aiIndex++;
+                RaceEntrant entrant = BuildAI(order[slot], grid[slot], ++number, skill);
+                entrant.GridSlot = slot;
+                entrants.Add(entrant);
             }
 
             _director = gameObject.AddComponent<RaceDirector>();
             _director.Announce += text => _hud.ShowMessage(text, text == "GO!" ? 1.5f : 0.9f);
             _director.PlayerFinished += OnPlayerFinished;
-            _director.Begin(_track, entrants, _event != null ? _event.Laps : GameSession.Laps);
+            _director.Begin(_track, entrants, _plan.Laps);
             _hud.SetRace(_director);
+        }
+
+        // ------------------------------------------------------------ practice and qualifying
+
+        private void StartSession(List<WeekendDriver> order, List<Pose> poses)
+        {
+            var entrants = new List<RaceEntrant>();
+            _field.Clear();
+            _field.Add(_car);
+            AISkill skill = AISkill.For(_plan.Difficulty);
+            int number = 0;
+            for (int i = 0; i < order.Count; i++)
+            {
+                if (order[i].player)
+                    entrants.Add(new RaceEntrant { Name = "YOU", Car = _car, Laps = _laps, IsPlayer = true, Entry = order[i] });
+                else
+                    entrants.Add(BuildAI(order[i], poses[i], ++number, skill));
+            }
+
+            _session = gameObject.AddComponent<SessionDirector>();
+            _session.Announce += text => _hud.ShowMessage(text, text == "GO!" ? 1.5f : 2.5f);
+            _session.Over += OnSessionOver;
+            _session.Begin(_sessionKind, _plan.MinutesFor(_sessionKind) * 60f, entrants, _track);
+            _hud.SetSession(_session);
+        }
+
+        private void OnSessionOver()
+        {
+            RaceWeekend.Record(_sessionKind, _session.Results());
+            RaceEntrant me = _session.Player;
+            _hud.ShowMessage(_sessionKind == SessionKind.Qualifying && me != null && me.BestLap > 0f
+                ? (me.Position == 1 ? "POLE POSITION!" : $"QUALIFIED  P{me.Position}")
+                : "SESSION OVER", 2.5f);
+
+            // The car drives itself round while the times are up.
+            if (_car.GetComponent<AIDriver>() == null)
+            {
+                AISkill easy = AISkill.For(AIDifficulty.Easy);
+                easy.grip *= 0.8f;
+                if (me != null) me.Driver = Autopilot(easy);
+            }
+            Invoke(nameof(ShowSessionResults), 2f);
+        }
+
+        private void ShowSessionResults()
+        {
+            if (_sessionResults != null || _session == null) return;
+            _hud.SetVisible(false);
+            SessionKind next = RaceWeekend.NextSession(_plan, _sessionKind);
+            string name = RaceWeekend.SessionName(next);
+            var actions = new List<(string, System.Action, System.Func<bool>)>
+            {
+                ($"Continue to {name.Substring(0, 1)}{name.Substring(1).ToLowerInvariant()}", ContinueWeekend, null),
+                ($"Repeat {RaceWeekend.SessionName(_sessionKind).ToLowerInvariant()}", Restart, null),
+                (CareerRun.Active ? "Leave (back to career)" : "Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
+            };
+            _sessionResults = new GameObject("Session Results").AddComponent<SessionResults>();
+            _sessionResults.Build(_camera, _session, _track.DisplayName, actions);
+        }
+
+        /// <summary>On to the next session of the weekend (reloads the track).</summary>
+        public void ContinueWeekend()
+        {
+            if (!_weekend) return;
+            if (_weather != null && _plan.ChangingWeather) RaceWeekend.Weather = _weather.Capture();
+            RaceWeekend.Advance();
+            Restart();
+        }
+
+        /// <summary>Ends practice or qualifying now (pause menu; automated screenshots).</summary>
+        public void EndSession()
+        {
+            if (_paused) SetPaused(false);
+            if (_session != null) _session.EndNow();
         }
 
         private void OnPlayerFinished(RaceEntrant player)
@@ -247,8 +438,22 @@ namespace GTR.Race
                 {
                     ("Continue", ShowRewards, null),
                 });
+            else if (_weekend)
+                _results.Build(_camera, _director, _track.DisplayName, new List<(string, System.Action, System.Func<bool>)>
+                {
+                    ("Race again", Restart, null),
+                    ("New weekend", NewWeekend, null),
+                    ("Exit to menu", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)),
+                });
             else
                 _results.Build(_camera, _director, _track.DisplayName, Restart, ExitToMenu);
+        }
+
+        /// <summary>A Sandbox weekend again from its first session, with a new field.</summary>
+        private void NewWeekend()
+        {
+            RaceWeekend.Restart();
+            Restart();
         }
 
         /// <summary>After a career race's results: prize money, XP, level-ups and (for a round) the championship table.</summary>
@@ -264,7 +469,7 @@ namespace GTR.Race
                 actions.Add(($"Next round: {CareerCalendar.TrackName(next.Scene)}", () => StartCareerEvent(next), null));
             }
             else if (!_reward.Event.IsRound)
-                actions.Add(("Race again", Restart, null));
+                actions.Add((_weekend ? "Run the weekend again" : "Race again", () => StartCareerEvent(_reward.Event), null));
             actions.Add(("Back to career", ExitToMenu, () => Application.CanStreamedLevelBeLoaded(GameSession.MainMenuScene)));
 
             _rewards = new GameObject("Rewards").AddComponent<CareerRewards>();
@@ -275,19 +480,24 @@ namespace GTR.Race
         {
             Time.timeScale = 1f;
             AudioListener.pause = false;
-            CareerRun.StartEvent(e, CareerRun.CarId);
+            CareerRun.StartEvent(e, CareerRun.CarId, CareerRun.Format);
         }
 
         // ------------------------------------------------------------ player
 
-        private void SpawnPlayer(Vector3? at, Quaternion? facing)
+        /// <summary>The car the player drives: the career car, the one picked in the menu, or the scene's own.</summary>
+        private CarSpec PlayerSpec()
         {
             CarCatalog catalog = CarCatalog.Load();
             string wantedId = CareerRun.Active && !string.IsNullOrEmpty(CareerRun.CarId) ? CareerRun.CarId : GameSession.SelectedCarId;
             CarSpec wanted = catalog != null ? catalog.Find(wantedId) : null;
             if (wanted == null && placedCar != null) wanted = placedCar.Spec;
             if (wanted == null && catalog != null) wanted = catalog.Find(CarCatalog.DefaultCarId);
+            return wanted;
+        }
 
+        private void SpawnPlayer(CarSpec wanted, Vector3? at, Quaternion? facing)
+        {
             Vector3 position = at ?? (placedCar != null ? placedCar.transform.position : transform.position);
             Quaternion rotation = facing ?? (placedCar != null ? placedCar.transform.rotation : transform.rotation);
 
@@ -327,6 +537,13 @@ namespace GTR.Race
                 return;
             }
 
+            if (_sessionResults != null)
+            {
+                _sessionResults.Tick();
+                if (_input != null && _input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
+                return;
+            }
+
             if (_results != null)
             {
                 _results.Tick();
@@ -343,7 +560,9 @@ namespace GTR.Race
 
             if (_input == null) return;
             if (_input.PausePressed) { SetPaused(true); return; }
-            bool racing = _director == null || _director.State == RaceDirector.Phase.Racing;
+            bool racing = _session != null
+                ? _session.State == SessionDirector.Phase.Running || _session.State == SessionDirector.Phase.Flag
+                : _director == null || _director.State == RaceDirector.Phase.Racing;
             if (_input.ResetPressed && racing) ResetToTrack();
             if (_input.CameraCyclePressed && chaseCamera != null) chaseCamera.Cycle();
         }
@@ -386,7 +605,7 @@ namespace GTR.Race
             Transform root = _pauseCanvas.transform;
             RetroUI.Panel(RetroUI.Rect(root, "Dim", Vector2.zero, Vector2.one), new Color(0f, 0f, 0f, 0.55f));
 
-            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, _mode == RaceMode.TimeTrial ? 164f : 150f));
+            RectTransform panel = RetroUI.Box(root, "Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 150f + (_ghost != null ? 14f : 0f) + (_session != null ? 14f : 0f)));
             panel.pivot = new Vector2(0.5f, 0.5f);
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RetroUI.Label(RetroUI.Rect(panel, "Title", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -20f), new Vector2(0f, -4f)),
@@ -396,7 +615,10 @@ namespace GTR.Race
             DrivingAssists aids = _car.Assists;
             _pauseMenu = new MenuList(list, _camera, 10, 14f)
                 .AddAction("Resume", () => SetPaused(false))
-                .AddAction("Restart", Restart)
+                .AddAction(_session != null ? "Restart session" : "Restart", Restart);
+            if (_session != null)
+                _pauseMenu.AddAction("End session", EndSession, () => _session.State != SessionDirector.Phase.Over);
+            _pauseMenu
                 .AddOption("Gearbox", () => aids.automaticGearbox ? "Auto" : "Manual", _ => { aids.automaticGearbox = !aids.automaticGearbox; SaveAssists(aids); })
                 .AddOption("ABS", () => OnOff(aids.abs), _ => { aids.abs = !aids.abs; SaveAssists(aids); })
                 .AddOption("Traction control", () => OnOff(aids.tractionControl), _ => { aids.tractionControl = !aids.tractionControl; SaveAssists(aids); })

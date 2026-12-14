@@ -17,6 +17,8 @@ namespace GTR.Race
         public AIDriver Driver;
         public bool IsPlayer;
         public int GridSlot;
+        /// <summary>Who this is in a race weekend's field (null outside a weekend).</summary>
+        public WeekendDriver Entry;
 
         public bool Finished;
         public int FinishOrder;
@@ -24,8 +26,10 @@ namespace GTR.Race
         public float BestLap;
         public int Position;
 
-        /// <summary>Laps completed when the leader finished; this car finishes on its next lap.</summary>
+        /// <summary>Laps completed when the leader finished (in practice and qualifying: when the flag fell); this car finishes on its next lap.</summary>
         public int LapsAtLeaderFinish = -1;
+        /// <summary>Practice and qualifying: the best lap includes laps worked out when the session was ended early.</summary>
+        public bool Simulated;
     }
 
     /// <summary>
@@ -273,9 +277,12 @@ namespace GTR.Race
         }
 
         /// <summary>Rough lap time from the racing line's speed profile, in seconds.</summary>
-        public static float EstimateLap(RacingLine line, CarSpec spec)
+        public static float EstimateLap(RacingLine line, CarSpec spec) => EstimateLap(line, spec, 0.9f, 0.85f);
+
+        /// <summary>Lap time from the speed profile a driver plans with (grip and braking already scaled for a wet track).</summary>
+        public static float EstimateLap(RacingLine line, CarSpec spec, float grip, float braking)
         {
-            float[] v = line.SpeedProfile(spec, 0.9f, 0.85f);
+            float[] v = line.SpeedProfile(spec, grip, braking);
             float time = 0f;
             for (int i = 0; i < line.Count; i++)
                 time += line.SegmentLength[i] / Mathf.Max(1f, 0.5f * (v[i] + v[(i + 1) % line.Count]));

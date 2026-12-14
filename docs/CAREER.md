@@ -42,7 +42,9 @@ Sandbox is unchanged: every car and track, no strings attached.
 
 ### Events
 
-All start from the back of the grid. The AI field is picked from the cars the rules allow, closest
+Race-only events start from the back of the grid. Each event also has a format (race only,
+qualify + race, full weekend) that you can change on its entry page; with qualifying the grid
+comes from your time and pole pays 10% of the win prize. See [WEEKEND.md](WEEKEND.md). The AI field is picked from the cars the rules allow, closest
 in estimated pace to the car you bring.
 
 | Event | Level | Track | Laps | Rules | AI | Conditions | Win |

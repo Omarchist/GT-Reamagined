@@ -116,6 +116,32 @@ namespace GTR.Weather
             ApplyLook();
         }
 
+        /// <summary>The weather right now (not the clock), to carry into the next session of a race weekend.</summary>
+        public WeatherState Capture() => new WeatherState
+        {
+            Cloud = _cloud,
+            Rain = _rain,
+            CloudTarget = _cloudTarget,
+            RainTarget = _rainTarget,
+            Wetness = TrackConditions.Wetness,
+            NextChange = _nextChange,
+        };
+
+        /// <summary>Picks up the weather where a previous session left it. Call after <see cref="Configure"/>.</summary>
+        public void Restore(WeatherState state)
+        {
+            _cloud = state.Cloud;
+            _rain = state.Rain;
+            _cloudTarget = state.CloudTarget;
+            _rainTarget = state.RainTarget;
+            _nextChange = state.NextChange > 0f ? state.NextChange : NextChangeDelay();
+            TrackConditions.Wetness = state.Wetness;
+            TrackConditions.Rain = _rain;
+            CarLamps.HeadlightLevel = HeadlightTarget(_atmosphere != null ? _atmosphere.Evaluate(_hour, _cloud, _rain).Darkness : 0f);
+            _lastLabel = Label();
+            if (_configured) ApplyLook();
+        }
+
         public static float HourOf(TimeOfDay time)
         {
             switch (time)
@@ -428,5 +454,11 @@ namespace GTR.Weather
             foreach (CarLamps lamps in CarLamps.All) lamps.AddLights(Mathf.Lerp(0.6f, 1f, dark));
             RetroLights.Upload(camera);
         }
+    }
+
+    /// <summary>Clouds, rain and water on the track at a moment (see <see cref="WeatherSystem.Capture"/>).</summary>
+    public struct WeatherState
+    {
+        public float Cloud, Rain, CloudTarget, RainTarget, Wetness, NextChange;
     }
 }

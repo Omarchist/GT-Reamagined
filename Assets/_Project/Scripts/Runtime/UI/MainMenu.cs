@@ -12,9 +12,10 @@ using UnityEngine.UI;
 namespace GTR.UI
 {
     /// <summary>
-    /// Title screen, Career (pages built by <see cref="CareerMenu"/>), Sandbox mode select (Quick Race, Time Trial, Free Run), car select (all roster
-    /// cars on a turntable), track select, race setup (time of day and weather for every mode, plus
-    /// the field for a quick race) and options.
+    /// Title screen, Career (pages built by <see cref="CareerMenu"/>), Sandbox mode select (Quick Race, Race Weekend, Time Trial,
+    /// Free Run), car select (all roster cars on a turntable), track select, race setup (time of day
+    /// and weather for every mode, plus the field for a quick race, and the session lengths for a
+    /// race weekend) and options.
     /// The scene is built by GTR > Build Main Menu; the UI itself is built here in code.
     /// </summary>
     public class MainMenu : MonoBehaviour
@@ -35,8 +36,8 @@ namespace GTR.UI
         private Canvas _canvas;
 
         private RectTransform _titlePage, _modePage, _carPage, _trackPage, _setupPage, _optionsPage;
-        private MenuList _titleMenu, _modeMenu, _trackMenu, _setupMenu, _driveMenu, _optionsMenu;
-        private RectTransform _setupPanel, _drivePanel;
+        private MenuList _titleMenu, _modeMenu, _trackMenu, _setupMenu, _driveMenu, _weekendMenu, _optionsMenu;
+        private RectTransform _setupPanel, _drivePanel, _weekendPanel;
         private Text _trackHeading, _setupHeading, _setupTrack;
         private TrackCatalog.Entry _pendingTrack;
 
@@ -52,6 +53,8 @@ namespace GTR.UI
         {
             GameSession.FromMenu = true;
             Time.timeScale = 1f;
+            // A weekend left part-way (or finished) ends when the menu comes back.
+            RaceWeekend.Clear();
             if (retroCamera != null) retroCamera.VerticalResolution = menuResolution;
 
             _cars = CarCatalog.Load();
@@ -108,22 +111,27 @@ namespace GTR.UI
             RetroUI.Label(RetroUI.Box(_modePage, "Sub", new Vector2(0f, 1f), new Vector2(14f, -28f), new Vector2(300f, 12f)),
                 "every car and track, no strings attached", 9, RetroUI.Dim, TextAnchor.UpperLeft);
 
-            RectTransform panel = RetroUI.Box(_modePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 96f));
+            RectTransform panel = RetroUI.Box(_modePage, "Menu", new Vector2(1f, 0f), new Vector2(-18f, 24f), new Vector2(150f, 114f));
             RetroUI.Panel(panel, RetroUI.PanelColor);
             RectTransform list = RetroUI.Rect(panel, "List", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-6f, -6f));
             _modeMenu = new MenuList(list, menuCamera, 12, 17f)
                 .AddAction("Quick Race", () => PickMode(RaceMode.QuickRace))
+                .AddAction("Race Weekend", () => PickMode(RaceMode.Weekend))
                 .AddAction("Time Trial", () => PickMode(RaceMode.TimeTrial))
                 .AddAction("Free Run", () => PickMode(RaceMode.FreeRun))
                 .AddAction("Back", () => Show(MenuPage.Title));
-            _modeMenu.Selected = GameSession.Mode == RaceMode.FreeRun ? 2 : GameSession.Mode == RaceMode.TimeTrial ? 1 : 0;
+            _modeMenu.Selected = GameSession.Mode == RaceMode.FreeRun ? 3
+                : GameSession.Mode == RaceMode.TimeTrial ? 2
+                : GameSession.Mode == RaceMode.Weekend ? 1
+                : 0;
 
-            Footer(_modePage, "Quick Race: AI opponents     Time Trial: chase your ghost     Free Run: just drive");
+            Footer(_modePage, "Quick Race: AI opponents    Race Weekend: practice, qualify, race    Time Trial: ghost");
         }
 
         private void PickMode(RaceMode mode)
         {
             CareerRun.Clear();
+            RaceWeekend.Clear();
             GameSession.Mode = mode;
             Show(MenuPage.Cars);
         }
@@ -133,6 +141,7 @@ namespace GTR.UI
             switch (mode)
             {
                 case RaceMode.QuickRace: return "QUICK RACE";
+                case RaceMode.Weekend: return "RACE WEEKEND";
                 case RaceMode.TimeTrial: return "TIME TRIAL";
                 default: return "FREE RUN";
             }
@@ -225,6 +234,27 @@ namespace GTR.UI
                 .AddAction("Start race", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
                 .AddAction("Back", () => Show(MenuPage.Tracks));
 
+            // Race weekend: the sessions, the race and its field, then the conditions.
+            _weekendPanel = RetroUI.Box(_setupPage, "Weekend", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 164f));
+            RetroUI.Panel(_weekendPanel, SolidPanel);
+            RectTransform weekendRows = RetroUI.Rect(_weekendPanel, "Rows", Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-6f, -8f));
+            _weekendMenu = new MenuList(weekendRows, menuCamera, 10, 12.5f)
+                .AddOption("Practice", () => Minutes(GameSession.PracticeMinutes),
+                    d => GameSession.PracticeMinutes = GameSession.StepChoice(RaceWeekend.PracticeChoices, GameSession.PracticeMinutes, d))
+                .AddOption("Qualifying", () => Minutes(GameSession.QualifyingMinutes),
+                    d => GameSession.QualifyingMinutes = GameSession.StepChoice(RaceWeekend.QualifyingChoices, GameSession.QualifyingMinutes, d))
+                .AddOption("Race laps", () => GameSession.Laps.ToString(),
+                    d => GameSession.Laps = Wrap(GameSession.Laps + d, 1, GameSession.MaxLaps))
+                .AddOption("Opponents", () => GameSession.Opponents.ToString(),
+                    d => GameSession.Opponents = Wrap(GameSession.Opponents + d, 1, GameSession.MaxOpponents))
+                .AddOption("AI difficulty", () => AISkill.Label(GameSession.Difficulty),
+                    d => GameSession.Difficulty = (AIDifficulty)Wrap((int)GameSession.Difficulty + d, 0, 3))
+                .AddOption("Opponent cars", () => FieldName(GameSession.Field),
+                    d => GameSession.Field = (FieldChoice)Wrap((int)GameSession.Field + d, 0, 2));
+            AddConditions(_weekendMenu)
+                .AddAction("Start weekend", () => { if (_pendingTrack != null) StartDrive(_pendingTrack); })
+                .AddAction("Back", () => Show(MenuPage.Tracks));
+
             // Time Trial and Free Run: just the conditions.
             _drivePanel = RetroUI.Box(_setupPage, "Conditions", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(240f, 104f));
             RetroUI.Panel(_drivePanel, SolidPanel);
@@ -249,7 +279,12 @@ namespace GTR.UI
                     _ => GameSession.ChangingWeather = !GameSession.ChangingWeather);
         }
 
-        private MenuList SetupMenu => GameSession.Mode == RaceMode.QuickRace ? _setupMenu : _driveMenu;
+        private MenuList SetupMenu =>
+            GameSession.Mode == RaceMode.QuickRace ? _setupMenu
+            : GameSession.Mode == RaceMode.Weekend ? _weekendMenu
+            : _driveMenu;
+
+        private static string Minutes(int minutes) => minutes <= 0 ? "Off" : $"{minutes} min";
 
         private static int Wrap(int value, int min, int max)
         {
@@ -328,10 +363,17 @@ namespace GTR.UI
                 case "cars": Show(MenuPage.Cars); break;
                 case "tracks": Show(MenuPage.Tracks); break;
                 case "race":
+                case "weekend":
                 case "drive":
                     if (page == "race") GameSession.Mode = RaceMode.QuickRace;
-                    else if (GameSession.Mode == RaceMode.QuickRace) GameSession.Mode = RaceMode.TimeTrial;
-                    if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0) _pendingTrack = _tracks.Tracks[0];
+                    else if (page == "weekend") GameSession.Mode = RaceMode.Weekend;
+                    else if (GameSession.Mode == RaceMode.QuickRace || GameSession.Mode == RaceMode.Weekend) GameSession.Mode = RaceMode.TimeTrial;
+                    if (_pendingTrack == null && _tracks != null && _tracks.Tracks.Count > 0)
+                    {
+                        _pendingTrack = _tracks.Tracks[0];
+                        foreach (TrackCatalog.Entry t in _tracks.Tracks)
+                            if (t.sceneName == GameSession.SelectedTrackScene) _pendingTrack = t;
+                    }
                     Show(MenuPage.RaceSetup);
                     break;
                 case "options": Show(MenuPage.Options); break;
@@ -400,8 +442,10 @@ namespace GTR.UI
             if (_pendingTrack != null) _setupTrack.text = _pendingTrack.displayName;
             _setupHeading.text = ModeName(GameSession.Mode);
             bool quickRace = GameSession.Mode == RaceMode.QuickRace;
+            bool weekend = GameSession.Mode == RaceMode.Weekend;
             _setupPanel.gameObject.SetActive(quickRace);
-            _drivePanel.gameObject.SetActive(!quickRace);
+            _weekendPanel.gameObject.SetActive(weekend);
+            _drivePanel.gameObject.SetActive(!quickRace && !weekend);
 
             // The car stays on the turntable behind every page except options. The career pages pick their own.
             if (screen != MenuPage.Options && screen != MenuPage.Career) ShowCar(_carIndex);
@@ -412,6 +456,7 @@ namespace GTR.UI
             _trackMenu.Refresh();
             _setupMenu.Refresh();
             _driveMenu.Refresh();
+            _weekendMenu.Refresh();
             _optionsMenu.Refresh();
         }
 
@@ -494,6 +539,8 @@ namespace GTR.UI
         {
             GameSession.SelectedCarId = _cars.Cars[_carIndex].id;
             GameSession.SelectedTrackScene = track.sceneName;
+            if (GameSession.Mode == RaceMode.Weekend) RaceWeekend.Begin(RacePlan.FromSandbox(true));
+            else RaceWeekend.Clear();
             SceneManager.LoadScene(track.sceneName);
         }
 

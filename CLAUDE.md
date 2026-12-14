@@ -29,4 +29,8 @@
 - Career mode (`GTR.Career`): events, championships, regions, level rewards and car prices are data in
   `Runtime/Career/CareerCalendar.cs`; the save is JSON via `CareerStore`; `CareerRun` carries a race from the menu
   to `RaceSession` and pays it out. Check changes with `CareerTests` (see `docs/CAREER.md`).
+- Race weekends (`GTR.Race.RaceWeekend`): practice and qualifying are run by `SessionDirector`, the race by
+  `RaceDirector` from the grid qualifying set; each session is its own load of the track scene and `RaceWeekend`
+  carries the field, times and weather between them. Career events pick a `WeekendFormat`. Check changes with
+  `WeekendTests` (see `docs/WEEKEND.md`).
 - Phases are in `docs/ROADMAP.md`.

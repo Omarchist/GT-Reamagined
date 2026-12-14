@@ -102,6 +102,13 @@ namespace GTR.Career
         public int Prize;
         public int Xp;
 
+        /// <summary>How the event is run unless the player picks another format on its entry page.</summary>
+        public WeekendFormat Format = WeekendFormat.RaceOnly;
+        /// <summary>Practice length in a full weekend, minutes.</summary>
+        public int PracticeMinutes = 5;
+        /// <summary>Qualifying length when there is qualifying, minutes.</summary>
+        public int QualifyingMinutes = 5;
+
         /// <summary>Set for championship rounds.</summary>
         public CareerChampionship Championship;
         public int Round = -1;
@@ -137,6 +144,10 @@ namespace GTR.Career
         public int[] Bonus = { 0, 0, 0 };
         /// <summary>Car given to the champion (credits instead if it's already in the garage).</summary>
         public string GiftCarId;
+        /// <summary>How each round is run unless the player picks another format (set before the rounds).</summary>
+        public WeekendFormat Format = WeekendFormat.RaceOnly;
+        public int PracticeMinutes = 5;
+        public int QualifyingMinutes = 5;
         public readonly List<CareerEvent> Rounds = new List<CareerEvent>();
 
         public static readonly int[] Points = { 10, 8, 6, 5, 4, 3, 2, 1 };
@@ -162,6 +173,9 @@ namespace GTR.Career
                 Weather = weather,
                 Prize = RoundPrize,
                 Xp = RoundXp,
+                Format = Format,
+                PracticeMinutes = PracticeMinutes,
+                QualifyingMinutes = QualifyingMinutes,
                 Championship = this,
                 Round = index,
             });

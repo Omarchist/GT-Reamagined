@@ -17,10 +17,11 @@ namespace GTR.EditorTools
     /// Takes screenshots of the running game: the main menu pages, every car in car select,
     /// a car on the grid with the race HUD, a one-lap quick race against seven AI cars
     /// (the player's car on autopilot) through to the results, and short races at dawn, dusk
-    /// and night, in rain and overcast, and the career pages with a career race through to its
-    /// rewards (on a throwaway career save). Enters Play mode, renders the game camera
+    /// and night, in rain and overcast, the career pages with a career race through to its
+    /// rewards (on a throwaway career save), and a race weekend: practice and qualifying with
+    /// their timing and results, and the race from the grid qualifying set. Enters Play mode, renders the game camera
     /// into its own low-res target (so the editor window size doesn't matter), then quits.
-    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career]
+    ///   Unity -projectPath . -executeMethod GTR.EditorTools.PlayCapture.Run [-gtrShotDir path] [-gtrOnly career|weekend]
     /// (Not batch mode: Play mode needs the editor UI and a GPU.)
     /// </summary>
     public static class PlayCapture
@@ -43,6 +44,14 @@ namespace GTR.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             SessionState.SetString(OnlyKey, string.Empty);
+            Start(DefaultDirectory(), false);
+        }
+
+        [MenuItem("GTR/Capture Race Weekend Screenshots", priority = 23)]
+        public static void RunWeekendMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            SessionState.SetString(OnlyKey, "weekend");
             Start(DefaultDirectory(), false);
         }
 
@@ -105,6 +114,14 @@ namespace GTR.EditorTools
             {
                 Steps.Enqueue((0.1f, SaveRaceSettings));
                 Career();
+                Steps.Enqueue((0.1f, RestoreRaceSettings));
+                Steps.Enqueue((0.2f, Finish));
+                return;
+            }
+            if (only == "weekend")
+            {
+                Steps.Enqueue((0.1f, SaveRaceSettings));
+                Weekend();
                 Steps.Enqueue((0.1f, RestoreRaceSettings));
                 Steps.Enqueue((0.2f, Finish));
                 return;
@@ -217,8 +234,94 @@ namespace GTR.EditorTools
             Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
             Steps.Enqueue((2.0f, () => { }));
             Career();
+            Steps.Enqueue((0.1f, () => SceneManager.LoadScene(GameSession.MainMenuScene)));
+            Steps.Enqueue((2.0f, () => { }));
+            Weekend();
             Steps.Enqueue((0.1f, RestoreRaceSettings));
             Steps.Enqueue((0.2f, Finish));
+        }
+
+        private static RaceSession Session() => UnityEngine.Object.FindAnyObjectByType<RaceSession>();
+
+        /// <summary>
+        /// A Sandbox race weekend on the shortest layout, the player's car on autopilot: the setup
+        /// page, practice once most of the field has a lap in, its results (ended early, so the AI's
+        /// remaining laps are worked out), qualifying and the grid it sets, and the race start.
+        /// </summary>
+        private static void Weekend()
+        {
+            Steps.Enqueue((0.1f, () => Page("modes")));
+            Steps.Enqueue((0.4f, () => Capture("40_menu_sandbox_weekend")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                GameSession.PracticeMinutes = 5;
+                GameSession.QualifyingMinutes = 8;
+                GameSession.Laps = 2;
+                GameSession.Opponents = 7;
+                GameSession.Difficulty = AIDifficulty.Medium;
+                GameSession.Field = FieldChoice.Similar;
+                GameSession.TimeOfDay = TimeOfDay.Day;
+                GameSession.Weather = WeatherKind.Dry;
+                GameSession.ClockSpeedIndex = 0;
+                GameSession.ChangingWeather = false;
+                GameSession.SelectedTrackScene = CaptureTrack();
+                Page("weekend");
+            }));
+            Steps.Enqueue((0.4f, () => Capture("41_weekend_setup")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                CareerRun.Clear();
+                GameSession.SelectedCarId = "ostwerk_falke_30sr";
+                GameSession.FromMenu = true;
+                GameSession.Mode = RaceMode.Weekend;
+                RaceWeekend.Begin(RacePlan.FromSandbox(true));
+                SceneManager.LoadScene(CaptureTrack());
+            }));
+
+            // Practice.
+            Steps.Enqueue((1.0f, () => Session()?.Autopilot(AISkill.For(AIDifficulty.Hard))));
+            Steps.Enqueue((4.0f, () => Capture("42_practice_start")));
+            // AI cars start spread round the lap, so most need an out-lap of most of a lap first.
+            Steps.Enqueue((0.1f, () => WaitUntil(() =>
+            {
+                RaceSession s = Session();
+                if (s == null || s.Session == null || s.Session.Player == null) return true;
+                int timed = 0;
+                foreach (RaceEntrant e in s.Session.Entrants) if (e.BestLap > 0f) timed++;
+                return s.Session.Player.BestLap > 0f && timed >= s.Session.Entrants.Count - 2;
+            }, 240f)));
+            Steps.Enqueue((3.0f, () => Capture("43_practice_timing")));
+            Steps.Enqueue((0.1f, () => Session()?.EndSession()));
+            Steps.Enqueue((0.1f, () => WaitUntil(() => Session() == null || Session().SessionBoard != null, 10f)));
+            Steps.Enqueue((0.6f, () => Capture("44_practice_results")));
+
+            // Qualifying.
+            Steps.Enqueue((0.1f, () => Session()?.ContinueWeekend()));
+            Steps.Enqueue((1.2f, () => Session()?.Autopilot(AISkill.For(AIDifficulty.Expert))));
+            Steps.Enqueue((0.1f, () => WaitUntil(() =>
+            {
+                RaceSession s = Session();
+                return s == null || s.Session == null || s.Session.Player == null || s.Session.Player.BestLap > 0f;
+            }, 200f)));
+            Steps.Enqueue((8.0f, () => Capture("45_qualifying")));
+            Steps.Enqueue((0.1f, () => Session()?.EndSession()));
+            Steps.Enqueue((0.1f, () => WaitUntil(() => Session() == null || Session().SessionBoard != null, 10f)));
+            Steps.Enqueue((0.6f, () => Capture("46_qualifying_grid")));
+
+            // The race from that grid.
+            Steps.Enqueue((0.1f, () => Session()?.ContinueWeekend()));
+            Steps.Enqueue((1.2f, () =>
+            {
+                Session()?.Autopilot(AISkill.For(AIDifficulty.Hard));
+                Capture("47_weekend_race_grid");
+            }));
+            Steps.Enqueue((7.0f, () => Capture("48_weekend_race_start")));
+            Steps.Enqueue((0.1f, () =>
+            {
+                RaceWeekend.Clear();
+                SceneManager.LoadScene(GameSession.MainMenuScene);
+            }));
+            Steps.Enqueue((2.0f, () => { }));
         }
 
         /// <summary>A short quick race in some conditions: shots from the chase camera just after the start and from the bumper later.</summary>
@@ -369,11 +472,13 @@ namespace GTR.EditorTools
 
         private static (int, int, int, int, int) _savedRace;
         private static (TimeOfDay, WeatherKind, int, bool, RaceMode) _savedConditions;
+        private static (int, int, string) _savedWeekend;
 
         private static void SaveRaceSettings()
         {
             _savedRace = (GameSession.Opponents, GameSession.Laps, (int)GameSession.Difficulty, (int)GameSession.Field, (int)GameSession.Grid);
             _savedConditions = (GameSession.TimeOfDay, GameSession.Weather, GameSession.ClockSpeedIndex, GameSession.ChangingWeather, GameSession.Mode);
+            _savedWeekend = (GameSession.PracticeMinutes, GameSession.QualifyingMinutes, GameSession.SelectedCarId);
         }
 
         private static void RestoreRaceSettings()
@@ -388,6 +493,9 @@ namespace GTR.EditorTools
             GameSession.ClockSpeedIndex = _savedConditions.Item3;
             GameSession.ChangingWeather = _savedConditions.Item4;
             GameSession.Mode = _savedConditions.Item5;
+            GameSession.PracticeMinutes = _savedWeekend.Item1;
+            GameSession.QualifyingMinutes = _savedWeekend.Item2;
+            GameSession.SelectedCarId = _savedWeekend.Item3;
         }
 
         private static void Tick()

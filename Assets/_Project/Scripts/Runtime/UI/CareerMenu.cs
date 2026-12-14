@@ -63,6 +63,7 @@ namespace GTR.UI
         private CareerChampionship _entryChamp;
         private List<CarSpec> _entryCars = new List<CarSpec>();
         private int _entryCarIndex;
+        private WeekendFormat _entryFormat;
 
         // Car pages
         private CarPage _starter, _garage, _dealer;
@@ -387,7 +388,8 @@ namespace GTR.UI
             sb.Append(TrackLine(e)).Append('\n');
             sb.Append(e.ConditionsText()).Append('\n');
             sb.Append(e.Rules.Describe()).Append('\n');
-            sb.Append($"{e.Opponents + 1} cars  ·  {AISkill.Label(e.Difficulty)} AI  ·  {GridName(e)}\n\n");
+            sb.Append($"{e.Opponents + 1} cars  ·  {AISkill.Label(e.Difficulty)} AI\n");
+            sb.Append(FormatLine(e, e.Format)).Append("\n\n");
             sb.Append("PRIZES\n");
             for (int pos = 1; pos <= 3; pos++)
                 sb.Append($"{Ordinal(pos)}   {CareerProgress.Credits(e.PrizeFor(pos))}   {e.XpFor(pos):#,0} XP\n");
@@ -413,6 +415,21 @@ namespace GTR.UI
                 case GridStart.Pole: return "from pole";
                 case GridStart.Random: return "random grid";
                 default: return "from the back";
+            }
+        }
+
+        /// <summary>How an event is run in a format: "Qualifying 5 min, then the race  ·  pole +1,600 Cr".</summary>
+        private static string FormatLine(CareerEvent e, WeekendFormat format)
+        {
+            string pole = $"pole +{CareerProgress.Credits(CareerProgress.PoleBonusFor(e))}";
+            switch (format)
+            {
+                case WeekendFormat.QualifyingAndRace:
+                    return $"Qualifying {e.QualifyingMinutes} min, then the race  ·  {pole}";
+                case WeekendFormat.FullWeekend:
+                    return $"Practice {e.PracticeMinutes} min, qualifying {e.QualifyingMinutes} min, race  ·  {pole}";
+                default:
+                    return $"Race only, {GridName(e)}";
             }
         }
 
@@ -551,21 +568,22 @@ namespace GTR.UI
 
             RectTransform panel = RetroUI.Box(_entryPage, "Panel", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(236f, 176f));
             RetroUI.Panel(panel, RetroUI.PanelColor);
-            _entryInfo = RetroUI.Label(RetroUI.Rect(panel, "Info", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -118f), new Vector2(-6f, -6f)),
+            _entryInfo = RetroUI.Label(RetroUI.Rect(panel, "Info", new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -102f), new Vector2(-6f, -6f)),
                 string.Empty, 8, RetroUI.Ink, TextAnchor.UpperLeft);
             _entryInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
             _entryInfo.lineSpacing = 1.1f;
             _entryInfo.supportRichText = true;
 
-            RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, new Vector2(1f, 0f), new Vector2(8f, 4f), new Vector2(-6f, 60f));
+            RectTransform rows = RetroUI.Rect(panel, "Rows", Vector2.zero, new Vector2(1f, 0f), new Vector2(8f, 4f), new Vector2(-6f, 74f));
             _entryMenu = new MenuList(rows, _camera, 10, 14f)
                 .AddOption("Car", () => _entryCars.Count > 0 ? _entryCars[_entryCarIndex].DisplayName : "none eligible", ChangeEntryCar)
+                .AddOption("Format", () => RaceWeekend.FormatName(_entryFormat), ChangeEntryFormat)
                 .AddDynamicAction(StartLabel, StartEntry, null, () => _entryCars.Count > 0)
                 .AddAction("Give up championship", GiveUp).ShownWhen(() => ChampInProgress() != null)
                 .AddAction("Back", BackFromEntry);
 
             _entryCarInfo = new CarInfoPanel(_entryPage, true);
-            MainMenu.Footer(_entryPage, "< >  change car     ENTER  start     ESC  back");
+            MainMenu.Footer(_entryPage, "< >  change car or format     ENTER  start     ESC  back");
         }
 
         private ChampionshipRecord ChampInProgress()
@@ -587,7 +605,7 @@ namespace GTR.UI
 
         private string StartLabel()
         {
-            if (_entryEvent != null) return "Start race";
+            if (_entryEvent != null) return _entryFormat == WeekendFormat.RaceOnly ? "Start race" : "Start weekend";
             if (_entryChamp == null) return "Start";
             ChampionshipRecord record = ChampInProgress();
             return record == null ? "Start championship" : $"Start round {record.nextRound + 1}";
@@ -614,8 +632,9 @@ namespace GTR.UI
                 _entryHeading.text = c.Name.ToUpperInvariant();
                 _entrySub.text = $"{c.Rounds.Count} rounds  ·  {AISkill.Label(c.Difficulty)} AI  ·  {c.Rules.Describe()}";
             }
+            _entryFormat = EntryRace().Format;
             RefreshEntry();
-            _entryMenu.Selected = _entryCars.Count > 0 ? 1 : 0;
+            _entryMenu.Selected = _entryCars.Count > 0 ? 2 : 0;
             _entryMenu.Refresh();
         }
 
@@ -628,8 +647,9 @@ namespace GTR.UI
                 CareerEvent e = _entryEvent;
                 sb.Append(e.ConditionsText()).Append('\n');
                 sb.Append(e.Rules.Describe()).Append('\n');
-                sb.Append($"{e.Opponents + 1} cars  ·  {AISkill.Label(e.Difficulty)} AI  ·  {GridName(e)}\n");
+                sb.Append($"{e.Opponents + 1} cars  ·  {AISkill.Label(e.Difficulty)} AI\n");
                 sb.Append($"Win: {CareerProgress.Credits(e.Prize)} and {e.Xp:#,0} XP\n");
+                sb.Append($"<color=#FFC826>{FormatLine(e, _entryFormat)}</color>\n");
             }
             else
             {
@@ -638,17 +658,18 @@ namespace GTR.UI
                 CareerEvent next = EntryRace();
                 sb.Append($"<color=#FFC826>ROUND {next.Round + 1} OF {c.Rounds.Count}</color>  {CareerCalendar.TrackName(next.Scene)}, {next.Laps} laps\n");
                 sb.Append(next.ConditionsText()).Append('\n');
+                sb.Append($"<color=#FFC826>{FormatLine(next, _entryFormat)}</color>\n");
                 if (record != null)
                 {
                     List<ChampionshipEntrant> standings = record.Standings();
-                    for (int i = 0; i < standings.Count && i < 4; i++)
+                    for (int i = 0; i < standings.Count && i < 3; i++)
                     {
                         ChampionshipEntrant entrant = standings[i];
                         string row = $"{i + 1}  {entrant.name}  {entrant.points} pts";
                         sb.Append(entrant.player ? $"<color=#FFC826>{row}</color>" : row).Append('\n');
                     }
                     int mine = record.PlayerPosition();
-                    if (mine > 4) sb.Append($"<color=#FFC826>{mine}  YOU</color>\n");
+                    if (mine > 3) sb.Append($"<color=#FFC826>{mine}  YOU</color>\n");
                 }
                 else
                 {
@@ -690,13 +711,20 @@ namespace GTR.UI
             RefreshEntry();
         }
 
+        private void ChangeEntryFormat(int direction)
+        {
+            int count = Enum.GetValues(typeof(WeekendFormat)).Length;
+            _entryFormat = (WeekendFormat)(((int)_entryFormat + direction + count) % count);
+            RefreshEntry();
+        }
+
         private void StartEntry()
         {
             if (_entryCars.Count == 0) return;
             CarSpec car = _entryCars[_entryCarIndex];
             Profile.currentCarId = car.id;
             CareerStore.Save();
-            CareerRun.StartEvent(EntryRace(), car.id);
+            CareerRun.StartEvent(EntryRace(), car.id, _entryFormat);
         }
 
         private void GiveUp()
@@ -708,7 +736,7 @@ namespace GTR.UI
             CareerStore.Save();
             Toast($"Left the {_entryChamp.Name}. Points cleared.", RetroUI.Dim);
             RefreshEntry();
-            _entryMenu.Selected = 1;
+            _entryMenu.Selected = 2;
             _entryMenu.Refresh();
         }
 

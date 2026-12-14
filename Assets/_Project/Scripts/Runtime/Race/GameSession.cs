@@ -14,7 +14,9 @@ namespace GTR.Race
         /// <summary>Drive alone against the ghost of your best lap.</summary>
         TimeTrial,
         /// <summary>A career event or championship round (see GTR.Career.CareerRun).</summary>
-        Career
+        Career,
+        /// <summary>Practice, qualifying and a race against AI cars (see <see cref="RaceWeekend"/>).</summary>
+        Weekend
     }
 
     /// <summary>Which cars the AI drives in a quick race.</summary>
@@ -54,6 +56,8 @@ namespace GTR.Race
         private const string WeatherKey = "GTR.Conditions.Weather";
         private const string ClockKey = "GTR.Conditions.Clock";
         private const string ChangingWeatherKey = "GTR.Conditions.ChangingWeather";
+        private const string PracticeKey = "GTR.Weekend.Practice";
+        private const string QualifyingKey = "GTR.Weekend.Qualifying";
 
         /// <summary>How much faster than real time the clock can run during a drive (0 = it doesn't).</summary>
         public static readonly int[] ClockSpeeds = { 0, 10, 30, 60, 120 };
@@ -94,6 +98,37 @@ namespace GTR.Race
         {
             get => (GridStart)Mathf.Clamp(PlayerPrefs.GetInt(GridKey, 0), 0, 2);
             set { PlayerPrefs.SetInt(GridKey, (int)value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Race weekend practice length, minutes (one of <see cref="RaceWeekend.PracticeChoices"/>; 0 = none).</summary>
+        public static int PracticeMinutes
+        {
+            get => Choice(RaceWeekend.PracticeChoices, PlayerPrefs.GetInt(PracticeKey, 5));
+            set { PlayerPrefs.SetInt(PracticeKey, Choice(RaceWeekend.PracticeChoices, value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Race weekend qualifying length, minutes (one of <see cref="RaceWeekend.QualifyingChoices"/>; 0 = none).</summary>
+        public static int QualifyingMinutes
+        {
+            get => Choice(RaceWeekend.QualifyingChoices, PlayerPrefs.GetInt(QualifyingKey, 5));
+            set { PlayerPrefs.SetInt(QualifyingKey, Choice(RaceWeekend.QualifyingChoices, value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>The closest of a list of choices to a value.</summary>
+        public static int Choice(int[] choices, int value)
+        {
+            int best = choices[0];
+            foreach (int c in choices)
+                if (Mathf.Abs(c - value) < Mathf.Abs(best - value)) best = c;
+            return best;
+        }
+
+        /// <summary>Steps through a list of choices, wrapping round.</summary>
+        public static int StepChoice(int[] choices, int value, int direction)
+        {
+            int index = System.Array.IndexOf(choices, Choice(choices, value));
+            index = (index + direction + choices.Length) % choices.Length;
+            return choices[index];
         }
 
         /// <summary>Show the best-lap ghost in Time Trial.</summary>
