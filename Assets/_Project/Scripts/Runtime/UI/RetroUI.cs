@@ -392,7 +392,7 @@ namespace GTR.UI
 
             // Highlight bar behind the selected row: gold fading out to the right.
             RectTransform bar = RetroUI.Rect(row.Rect, "Highlight", Vector2.zero, Vector2.one, new Vector2(-4f, 1f), new Vector2(2f, -1f));
-            row.Highlight = RetroUI.SpriteImage(bar, RetroArt.Fade, new Color(RetroUI.Accent.r, RetroUI.Accent.g * 0.8f, 0.05f, 0.42f));
+            row.Highlight = RetroUI.SpriteImage(bar, RetroArt.Fade, new Color(0.85f, 0.42f, 0.05f, 0.38f));
             row.Highlight.enabled = false;
 
             row.Pointer = RetroUI.Icon(row.Rect, RetroIcon.ArrowRight, new Vector2(0f, 0.5f), new Vector2(0f, 0f), RetroUI.Accent);
