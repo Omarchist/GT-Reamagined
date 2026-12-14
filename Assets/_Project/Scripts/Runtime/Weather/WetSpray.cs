@@ -47,7 +47,7 @@ namespace GTR.Weather
 
             ParticleSystem.SizeOverLifetimeModule size = _particles.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.6f));
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 1.8f));
 
             ParticleSystem.ColorOverLifetimeModule color = _particles.colorOverLifetime;
             color.enabled = true;
@@ -108,7 +108,7 @@ namespace GTR.Weather
                     {
                         position = position,
                         velocity = velocity * Range(0.5f, 0.75f) + kick,
-                        startSize = Range(0.6f, 1.1f) * Mathf.Lerp(0.7f, 1.2f, strength),
+                        startSize = Range(0.35f, 0.7f) * Mathf.Lerp(0.7f, 1.15f, strength),
                         startLifetime = Range(0.5f, 1.0f),
                         startColor = new Color(color.r, color.g, color.b, Mathf.Clamp01(color.a * Mathf.Lerp(0.5f, 1f, strength))),
                     };

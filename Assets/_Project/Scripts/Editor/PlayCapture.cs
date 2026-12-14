@@ -327,7 +327,8 @@ namespace GTR.EditorTools
             var image = new Texture2D(output.width, output.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0);
             image.Apply();
-            RenderTexture.active = previous;
+            // Blit leaves the output active; don't release it while it's still bound.
+            RenderTexture.active = previous == output ? null : previous;
 
             string path = Path.Combine(_dir, name + ".png");
             File.WriteAllBytes(path, image.EncodeToPNG());

@@ -415,8 +415,8 @@ namespace GTR.Weather
             if (_rainEffect != null) _rainEffect.Apply(_rain, _shelter, _wind * (0.5f + _rain), _look.RainColor);
             if (_spray != null)
             {
-                Color spray = _look.RainColor;
-                spray.a = 0.4f;
+                Color spray = _look.RainColor * 0.8f;
+                spray.a = 0.3f;
                 _spray.Emit(dt, TrackConditions.Wetness, spray, camera);
             }
 

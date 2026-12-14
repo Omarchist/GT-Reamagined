@@ -101,8 +101,8 @@ namespace GTR.Vehicles
                     Position = HeadPosition + forward * 0.2f,
                     Direction = beam,
                     Range = 60f,
-                    SpotAngle = 26f,
-                    Color = BeamColor * (2.6f * _head * intensity),
+                    SpotAngle = 22f,
+                    Color = BeamColor * (3.2f * _head * intensity),
                 });
             }
             if (_tail > 0.01f)

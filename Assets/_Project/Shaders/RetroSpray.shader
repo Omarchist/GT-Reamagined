@@ -57,7 +57,7 @@ Shader "GTR/Retro Spray"
             {
                 float d = length(i.uv * 2.0 - 1.0);
                 half a = saturate(1.0 - d);
-                a = a * a * i.color.a;
+                a = a * a * a * i.color.a; // soft edges, so blobs don't read as bubbles
                 // A few hard steps rather than a smooth falloff.
                 a = floor(a * 6.0 + 0.5) / 6.0;
                 half3 col = MixFog(i.color.rgb, i.fogFactor);

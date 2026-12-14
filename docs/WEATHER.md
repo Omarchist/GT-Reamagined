@@ -47,7 +47,7 @@ a headlight skimming along the road still lights it up the way old racing games 
 
 | Light | Where | When |
 | --- | --- | --- |
-| Headlights | Each car's nose: a 26° spot reaching 60 m | Dark (dusk onwards) or any rain |
+| Headlights | Each car's nose: a 22° spot reaching 60 m | Dark (dusk onwards) or any rain |
 | Tail lamps | Each car's tail: a small red glow | With the headlights, brighter when braking |
 | Brake lamps | Glow on the car model | Whenever the driver brakes (also on the grid) |
 | Floodlights | Towers every 60 m outside the barriers (outside of corners, alternating on straights) | Dark, and a little in heavy rain |

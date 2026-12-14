@@ -66,15 +66,15 @@ namespace GTR.Weather
                 AmbGround = ambientGround,
                 FogScale = 1f,
             };
-            Key night = K(0f, C(0.02f, 0.03f, 0.08f), C(0.06f, 0.07f, 0.13f), C(0.55f, 0.62f, 0.85f),
-                C(0.20f, 0.23f, 0.36f), C(0.11f, 0.12f, 0.19f), C(0.05f, 0.05f, 0.08f), 0.45f);
+            Key night = K(0f, C(0.015f, 0.02f, 0.06f), C(0.045f, 0.05f, 0.1f), C(0.55f, 0.62f, 0.85f),
+                C(0.085f, 0.10f, 0.17f), C(0.045f, 0.05f, 0.085f), C(0.02f, 0.02f, 0.035f), 0.4f);
 
             _keys = new[]
             {
                 night,
                 At(night, 4.6f),
                 K(5.4f, C(0.08f, 0.10f, 0.24f), C(0.36f, 0.28f, 0.38f), C(0.9f, 0.5f, 0.4f),
-                    C(0.30f, 0.30f, 0.42f), C(0.22f, 0.19f, 0.25f), C(0.08f, 0.07f, 0.09f), 0.55f),
+                    C(0.22f, 0.22f, 0.32f), C(0.16f, 0.14f, 0.18f), C(0.06f, 0.05f, 0.07f), 0.5f),
                 K(DawnHour, C(0.30f, 0.42f, 0.66f), C(0.98f, 0.62f, 0.42f), C(1.0f, 0.62f, 0.36f),
                     C(0.50f, 0.50f, 0.62f), C(0.60f, 0.45f, 0.38f), C(0.18f, 0.14f, 0.13f), 0.7f),
                 K(7.6f, C(0.50f, 0.64f, 0.84f), C(0.92f, 0.82f, 0.70f), C(1.0f, 0.84f, 0.66f),
@@ -86,7 +86,7 @@ namespace GTR.Weather
                 K(DuskHour, C(0.28f, 0.30f, 0.52f), C(0.98f, 0.48f, 0.28f), C(1.0f, 0.48f, 0.24f),
                     C(0.46f, 0.40f, 0.52f), C(0.58f, 0.36f, 0.30f), C(0.16f, 0.11f, 0.11f), 0.7f),
                 K(19.5f, C(0.08f, 0.09f, 0.24f), C(0.42f, 0.24f, 0.34f), C(0.9f, 0.4f, 0.3f),
-                    C(0.28f, 0.27f, 0.40f), C(0.22f, 0.16f, 0.22f), C(0.07f, 0.06f, 0.08f), 0.55f),
+                    C(0.20f, 0.20f, 0.30f), C(0.15f, 0.11f, 0.15f), C(0.05f, 0.04f, 0.06f), 0.5f),
                 At(night, 20.4f),
                 At(night, 24f),
             };
@@ -155,7 +155,7 @@ namespace GTR.Weather
             look.LightRotation = moonlit ? moonRotation : sunRotation;
             float overcast = Mathf.Lerp(1f, 0.22f, cloud) * (1f - 0.3f * rain);
             look.LightColor = moonlit ? new Color(0.55f, 0.62f, 0.85f) : sunColor;
-            look.LightIntensity = (moonlit ? 0.5f * moonUp : _daySunIntensity * sunUp) * overcast;
+            look.LightIntensity = (moonlit ? 0.22f * moonUp : _daySunIntensity * sunUp) * overcast;
 
             // --- Clouds and rain grey the sky and flatten the light
             look.SkyTop = Grey(look.SkyTop, cloud * 0.85f) * (1f - 0.15f * cloud) * (1f - 0.35f * rain);
@@ -185,7 +185,7 @@ namespace GTR.Weather
 
             // Rain drops catch whatever light there is.
             Color ambient = (look.AmbientSky + look.AmbientEquator) * 0.5f;
-            look.RainColor = Color.Lerp(ambient, Color.white, 0.25f) * 0.95f + look.LightColor * (look.LightIntensity * 0.15f);
+            look.RainColor = ambient * 1.2f + Color.white * Mathf.Lerp(0.06f, 0.2f, 1f - look.Darkness) + look.LightColor * (look.LightIntensity * 0.15f);
             look.RainColor.a = Mathf.Lerp(0.32f, 0.5f, rain);
             return look;
         }

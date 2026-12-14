@@ -869,9 +869,9 @@ namespace GTR.EditorTools.Tracks
                 {
                     position = head + tilt * Vector3.forward * 0.6f,
                     direction = (aim - head).normalized,
-                    range = 62f,
-                    spotAngle = 56f,
-                    color = new Color(1f, 0.95f, 0.86f) * 2.1f,
+                    range = 46f,
+                    spotAngle = 48f,
+                    color = new Color(1f, 0.95f, 0.86f) * 1.15f,
                 });
 
                 next = path.Distance[i] + FloodlightSpacing;
