@@ -39,6 +39,9 @@ namespace GTR.EditorTools.AI
             public bool Off;
             public float MaxMiss;
             public float Clock;
+            // Where things go wrong: the latest state (updated every step) and a log of offs and resets.
+            public string LastState = "";
+            public readonly List<string> Events = new List<string>();
             public readonly List<float> LapTimes = new List<float>();
         }
 
@@ -51,8 +54,22 @@ namespace GTR.EditorTools.AI
 
         public static void RunBatch()
         {
-            bool quick = Array.IndexOf(Environment.GetCommandLineArgs(), "-gtrQuick") >= 0;
-            Debug.Log(Run(quick));
+            string[] args = Environment.GetCommandLineArgs();
+            bool quick = Array.IndexOf(args, "-gtrQuick") >= 0;
+            int only = Array.IndexOf(args, "-gtrTrack");
+            _onlyTrack = only >= 0 && only + 1 < args.Length ? args[only + 1] : null;
+            try { Debug.Log(Run(quick)); }
+            finally { _onlyTrack = null; }
+        }
+
+        /// <summary>With -gtrTrack &lt;text&gt;: only scenes whose name contains it (section 1 and 3 only).</summary>
+        private static string _onlyTrack;
+
+        private static void AppendEvents(StringBuilder report, Runner r, string label)
+        {
+            if (r.Events.Count == 0) return;
+            report.AppendLine($"    {label}:");
+            for (int i = 0; i < r.Events.Count && i < 6; i++) report.AppendLine("      " + r.Events[i]);
         }
 
         public static string Run(bool quick)
@@ -62,6 +79,7 @@ namespace GTR.EditorTools.AI
             report.AppendLine();
 
             List<string> scenes = TrackScenes();
+            if (!string.IsNullOrEmpty(_onlyTrack)) scenes = scenes.FindAll(sc => sc.Contains(_onlyTrack));
             if (scenes.Count == 0) return "GTR: no track scenes. Run GTR > Build Main Menu first.";
             string gp = scenes.Find(s => s.EndsWith("_GP.unity")) ?? scenes[0];
 
@@ -82,9 +100,12 @@ namespace GTR.EditorTools.AI
                         Simulate(track, new List<Runner> { r }, 2, 400f);
                         float estimate = Estimate(track, spec, AISkill.For(level));
                         report.AppendLine($"{track.DisplayName,-28} {level,-7} {Lap(r, 0),9} {Lap(r, 1),9} {LapTimer.Format(estimate),9} {r.Offs,5} {r.Resets,6} {r.MaxMiss,8:0.0}");
+                        AppendEvents(report, r, $"{track.DisplayName} {level}");
                     }
                 }
                 report.AppendLine();
+
+                if (!string.IsNullOrEmpty(_onlyTrack)) goto Field;
 
                 // 2. Every car at Hard on the GP layout.
                 report.AppendLine("2. Every car at Hard, Copperleaf Hills GP (flying lap)");
@@ -121,7 +142,8 @@ namespace GTR.EditorTools.AI
 
                 // 3. Full field from the grid: Copperleaf GP, and (full run) one layout of every other venue,
                 // including the banked oval.
-                var fieldScenes = new List<string> { gp };
+                Field:;
+                var fieldScenes = string.IsNullOrEmpty(_onlyTrack) ? new List<string> { gp } : new List<string>();
                 if (!quick)
                     foreach (string scene in scenes)
                         if (scene.EndsWith("SaltwindBay_GP.unity") || scene.Contains("RedMesaSpeedway_")) fieldScenes.Add(scene);
@@ -158,8 +180,11 @@ namespace GTR.EditorTools.AI
                         foreach (float t in r.LapTimes) { total += t; best = best <= 0f ? t : Mathf.Min(best, t); }
                         report.AppendLine($"{i + 1,3} {r.Car.Spec.DisplayName,-28} {r.Laps.LapsCompleted,4} {LapTimer.Format(total),9} {LapTimer.Format(best),9} {r.Offs,5} {r.Resets,6}");
                     }
+                    foreach (Runner r in runners) AppendEvents(report, r, r.Car.Spec.DisplayName);
                     report.AppendLine();
                 }
+
+                if (!string.IsNullOrEmpty(_onlyTrack)) goto Done;
 
                 // 4. In the wet.
                 report.AppendLine("4. Default car at each difficulty on a soaked Copperleaf Hills GP (heavy rain, 2 laps)");
@@ -177,6 +202,7 @@ namespace GTR.EditorTools.AI
                     TrackConditions.Reset();
                     report.AppendLine($"{level,-7} {Lap(r, 1),9} {LapTimer.Format(wet),9} {LapTimer.Format(dry),9} {r.Offs,5} {r.Resets,6} {r.MaxMiss,8:0.0}");
                 }
+                Done:;
             }
             finally
             {
@@ -239,7 +265,12 @@ namespace GTR.EditorTools.AI
             r.Driver = car.gameObject.AddComponent<AIDriver>();
             r.Driver.ManualStep = true;
             r.Driver.Setup(car, track, skill, traffic, seed);
-            r.Driver.ResetToTrack += _ => { r.Resets++; r.Laps.Invalidate(); };
+            r.Driver.ResetToTrack += _ =>
+            {
+                r.Resets++;
+                r.Laps.Invalidate();
+                r.Events.Add($"reset t={r.Clock:0.0}s, just before: {r.LastState}");
+            };
             r.Laps = car.gameObject.AddComponent<LapTimer>();
             r.Laps.Clock = () => r.Clock;
             r.Laps.Begin(track, car.transform, null);
@@ -270,12 +301,30 @@ namespace GTR.EditorTools.AI
                     float miss = Mathf.Abs(r.Laps.Lateral - line.Offset[Mathf.Max(0, r.Driver.LineIndex)]);
                     r.MaxMiss = Mathf.Max(r.MaxMiss, miss);
                     bool off = Mathf.Abs(r.Laps.Lateral) > track.RoadHalfWidth + 0.8f;
-                    if (off && !r.Off) r.Offs++;
+                    r.LastState = Describe(r, track, line);
+                    if (off && !r.Off)
+                    {
+                        r.Offs++;
+                        r.Events.Add($"off   t={r.Clock:0.0}s {r.LastState}");
+                    }
                     r.Off = off;
                     if (r.Laps.LapsCompleted < laps) done = false;
                 }
                 if (done) break;
             }
+        }
+
+        private static string Describe(Runner r, TrackInfo track, RacingLine line)
+        {
+            int i = Mathf.Max(0, r.Driver.LineIndex);
+            Vector3 p = r.Car.Body.position;
+            string under = Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore)
+                ? $"{hit.collider.name} {p.y - hit.point.y:0.00}m below" : "nothing below";
+            int grounded = 0;
+            foreach (VehicleController.Wheel w in r.Car.Wheels) if (w.Grounded) grounded++;
+            return $"d={r.Laps.DistanceIntoLap:0}m idx={i} v={r.Car.Velocity.magnitude * 3.6f:0}km/h lat={r.Laps.Lateral:0.0} line={line.Offset[i]:0.0} " +
+                   $"bank={track.BankAt(i):0.000} k={line.Curvature[i] * 1000f:0.0}/km up={r.Car.transform.up.y:0.00} wheels={grounded} " +
+                   $"pos=({p.x:0},{p.y:0.0},{p.z:0}) under={under}";
         }
 
         private static void Step(List<Runner> runners)
